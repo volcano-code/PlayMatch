@@ -332,6 +332,32 @@ class SteamDirectoryStatus(BaseModel):
     notes: list[str]
 
 
+class MetadataProviderQuality(BaseModel):
+    provider: Literal["steam_store", "rawg", "igdb"]
+    requests: int = Field(ge=0)
+    succeeded: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    auth_requests: int = Field(ge=0)
+    duration_ms_total: float = Field(ge=0)
+    duration_ms_max: float = Field(ge=0)
+    mean_duration_ms: float | None
+    accepted: int = Field(ge=0)
+    rejected: int = Field(ge=0)
+    skipped: int = Field(ge=0)
+    reasons: dict[str, int]
+    fields: dict[str, int]
+
+
+class MetadataQuality(BaseModel):
+    status: Literal["not_observed", "observed"]
+    window_days: Literal[30] = 30
+    window_start_at: float
+    observed_batches: int = Field(ge=0)
+    last_observed_at: float | None
+    providers: list[MetadataProviderQuality]
+    notes: list[str]
+
+
 class EnrichmentStatus(BaseModel):
     status: Literal[
         "disabled",
@@ -355,4 +381,7 @@ class EnrichmentStatus(BaseModel):
     request_budget: int
     refresh_seconds: int
     retrieval_candidate_limit: int
+    metadata_provider: Literal["steam_rawg", "steam_store", "igdb"]
+    rawg_configured: bool
+    quality: MetadataQuality
     notes: list[str]

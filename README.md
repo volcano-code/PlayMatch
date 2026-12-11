@@ -1,6 +1,6 @@
 # PlayMatch
 
-> **当前研发增量：v0.9 多数据源 Metadata Engine（建立在 v0.8 功能基线上）**。Steam AppID 身份目录、Steam Store 主资料源、可选 RAWG 精确身份补充、字段级证据和多来源 provenance 已进入实现与 CI 验收。默认离线推荐资料仍为 48 款；真实 Steam/RAWG 上游覆盖尚未在本开发环境执行。
+> **当前研发增量：v0.9 P1.3 资料来源质量观测（建立在多数据源 Metadata Engine 上）**。新增各来源实际请求、资料校验结果、字段覆盖及耗时的持久化只读报告。默认离线推荐资料仍为 48 款；真实 Steam/RAWG 上游覆盖仍需单独验收。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -27,6 +27,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 | 价格提醒 | 用户明确授权后的一次性 US/USD 查价与站内通知 |
 | Steam 目录 | 可选全量/增量身份发现、持久游标、失败续传和状态查询 |
 | Metadata Engine | Steam Store 主资料源；可选 RAWG 精确 Steam 链接补充；IGDB 保留为可选 legacy provider；多来源 provenance 与冲突保护 |
+| 资料质量观测 | 按来源区分实际 HTTP 请求与预算预留；30 个 UTC 日期内的资料校验、字段覆盖与耗时；只读页面和持久化去重 |
 | 工程验证 | Alembic、锁定依赖、OpenAPI 检查、Python/前端/Playwright 测试、PostgreSQL 与容器 CI |
 
 ## 数据和产品边界
@@ -150,6 +151,8 @@ RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图�
 - `GET /api/v1/catalog/steam/status`：Steam 身份发现、心跳、游标和失败状态。
 - `GET /api/v1/catalog/enrichment/status`：当前 provider、worker、成功批次、积压和可用资料情况。
 
+资料补全面板同时展示来源质量观测。请求统计包含失败、认证和重试；接受／拒绝是资料源校验结果，当前已入库数量另行统计。未观测时明确显示空态，页面读取不会调用上游。字段覆盖以重复处理观测为分母，不能直接解释为不同游戏覆盖率。见 [资料质量观测](docs/metadata-quality-v09.md)。
+
 **配置完成不等于同步成功。** 先执行只读预检，再做一页 Steam 身份同步和一批 Metadata 补全，检查实际 AppID、来源记录、字段证据和拒绝原因。不要把合成容量测试当作真实上游覆盖。
 
 ## Steam / Metadata 接入预检
@@ -221,9 +224,13 @@ flowchart TD
     SSE --> Browser
     Steam[可选 Steam 同步 Worker] --> SteamAPI[Steam Web API]
     SteamAPI --> Identity[Steam 身份目录]
-    Identity --> Enrich[可选 IGDB 补全 Worker]
-    IGDB[IGDB API] --> Enrich
+    Identity --> Enrich[可选 Metadata 补全 Worker]
+    Store[Steam Store 主资料源] --> Enrich
+    RAWG[可选 RAWG 补充] --> Enrich
+    IGDB[可选 IGDB 适配器] --> Enrich
     Enrich --> Metadata[游戏资料与 SQL 词项索引]
+    Enrich --> Quality[按来源质量观测]
+    Quality --> DB
     Metadata --> DB
 ```
 
@@ -239,6 +246,7 @@ flowchart TD
 - [v0.8 IGDB 自动补全（历史适配器）](docs/metadata-enrichment-v08.md)
 - [v0.9 多数据源 Metadata Engine](docs/multi-source-metadata-v09.md)
 - [v0.9 多数据源验收记录](docs/validation-v09-multi-source.md)
+- [v0.9 P1.3 资料质量观测](docs/metadata-quality-v09.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 

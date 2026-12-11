@@ -4,13 +4,17 @@ One batch per database, no network transaction, source fencing, and atomic
 metadata + lexical-index writes. Provider-specific network work stays outside transactions.
 """
 
+import logging
 from dataclasses import dataclass
 from secrets import token_hex
 
 from sqlalchemy import case, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from playmatch.catalog_import import digest
+from playmatch.metadata_observation import MetadataObservation
 from playmatch.metadata_provider import lookup_batch
+from playmatch.metadata_quality import quality_status, record_quality
 from playmatch.models import (
     CatalogLock,
     CatalogSource,
@@ -363,6 +367,10 @@ class MetadataEnricher:
         claim = self.claim()
         if claim is None:
             return False
+        observation = MetadataObservation()
+        observe = getattr(self.client, "set_observer", None)
+        if observe is not None:
+            observe(observation)
         try:
             appids = [i for i, _ in claim.identities]
             if hasattr(self.client, "lookup_batch"):
@@ -378,6 +386,15 @@ class MetadataEnricher:
             self.fail(claim, str(error))
         except (ValueError, TypeError, KeyError):
             self.fail(claim, "invalid_response")
+        finally:
+            if observe is not None:
+                observe(None)
+            try:
+                # Requests happened even if the catalog transaction failed or the lease expired.
+                # Store separately so counters neither grant ownership nor publish stale metadata.
+                record_quality(self.database, claim.token, observation)
+            except SQLAlchemyError:
+                logging.warning("metadata_quality_persistence_unavailable")
         # SQL failures leave the lease/cursor intact for a different attempt.
         return True
 
@@ -435,9 +452,10 @@ def enrichment_status(session, settings) -> dict:
         "retrieval_candidate_limit": settings.retrieval_candidate_limit,
         "metadata_provider": settings.metadata_provider,
         "rawg_configured": settings.rawg_configured,
+        "quality": quality_status(session),
         "notes": [
             "启用不等于已取得真实上游资料；未匹配或有歧义的 AppID 不自动生成简介。",
-            "保留 IGDB 原文；中文主题为固定词表映射，不冒充完整中文翻译。",
+            "保留资料源原文；中文主题可来自固定词表映射，不冒充完整中文翻译。",
             "跨平台语言记录保持未知；不从缺失字段推断不支持或无恐怖。",
             "大目录先以 SQL 词项索引召回有限候选，再执行 BM25/已有硬约束，不是全库向量召回。",
         ],

@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 import httpx
 
 from playmatch.catalog_import import digest
+from playmatch.metadata_observation import MetadataObservation, known_fields, observe_request
 from playmatch.providers.cheapshark import ProviderRequestError
 from playmatch.schemas import Game
 
@@ -36,6 +37,8 @@ class MetadataProvider(Protocol):
 
     request_reservation: int
 
+    def set_observer(self, observer: MetadataObservation | None) -> None: ...
+
     async def lookup_batch(self, appids: list[int]) -> dict[int, dict]: ...
 
 
@@ -46,11 +49,38 @@ class IGDBMetadataProvider:
 
     def __init__(self, client):
         self.client = client
+        self._observer: MetadataObservation | None = None
+
+    def set_observer(self, observer: MetadataObservation | None) -> None:
+        self._observer = observer
+        if hasattr(self.client, "set_observer"):
+            self.client.set_observer(observer)
 
     async def lookup_batch(self, appids: list[int]) -> dict[int, dict]:
         from playmatch.metadata_provider import lookup_batch
 
-        return await lookup_batch(self.client, appids)
+        try:
+            result = await lookup_batch(self.client, appids)
+        except Exception as error:
+            if self._observer is not None:
+                for _ in appids:
+                    self._observer.record(
+                        "igdb",
+                        outcome="rejected",
+                        reason="timeout"
+                        if isinstance(error, TimeoutError)
+                        else getattr(error, "code", None),
+                    )
+            raise
+        if self._observer is not None:
+            for value in result.values():
+                self._observer.record(
+                    "igdb",
+                    outcome="rejected" if value.get("error") else "accepted",
+                    reason=value.get("error"),
+                    fields=known_fields(value.get("payload", {})),
+                )
+        return result
 
 
 class _TextExtractor(HTMLParser):
@@ -379,6 +409,10 @@ class SteamStoreClient:
         self._client = client or httpx.AsyncClient(
             follow_redirects=False, trust_env=False, timeout=timeout
         )
+        self._observer: MetadataObservation | None = None
+
+    def set_observer(self, observer: MetadataObservation | None) -> None:
+        self._observer = observer
 
     async def __aenter__(self):
         return self
@@ -394,34 +428,36 @@ class SteamStoreClient:
             type(appid) is not int or not 0 < appid <= 4294967295 for appid in appids
         ):
             raise ValueError("Invalid Steam AppID batch")
-        try:
-            response = await self._client.get(
-                STEAM_APPDETAILS_URL,
-                params={
-                    "appids": ",".join(str(value) for value in appids),
-                    "l": "english",
-                    "cc": "us",
-                },
-                headers={"Accept": "application/json"},
-                timeout=10.0,
-            )
-            if response.status_code == 429:
-                raise ProviderRequestError("rate_limited")
-            if response.status_code in {401, 403}:
-                raise ProviderRequestError("authentication_failed")
-            if response.status_code != 200:
-                raise ProviderRequestError("provider_unavailable")
-            if len(response.content) > MAX_RESPONSE_BYTES:
-                raise ProviderRequestError("response_too_large")
-            payload = response.json()
-        except ProviderRequestError:
-            raise
-        except httpx.HTTPError:
-            raise ProviderRequestError("network_unavailable") from None
-        except (ValueError, UnicodeDecodeError):
-            raise ProviderRequestError("invalid_response") from None
-        if not isinstance(payload, dict):
-            raise ProviderRequestError("invalid_response")
+        with observe_request(self._observer, "steam_store") as sample:
+            try:
+                response = await self._client.get(
+                    STEAM_APPDETAILS_URL,
+                    params={
+                        "appids": ",".join(str(value) for value in appids),
+                        "l": "english",
+                        "cc": "us",
+                    },
+                    headers={"Accept": "application/json"},
+                    timeout=10.0,
+                )
+                if response.status_code == 429:
+                    raise ProviderRequestError("rate_limited")
+                if response.status_code in {401, 403}:
+                    raise ProviderRequestError("authentication_failed")
+                if response.status_code != 200:
+                    raise ProviderRequestError("provider_unavailable")
+                if len(response.content) > MAX_RESPONSE_BYTES:
+                    raise ProviderRequestError("response_too_large")
+                payload = response.json()
+            except ProviderRequestError:
+                raise
+            except httpx.HTTPError:
+                raise ProviderRequestError("network_unavailable") from None
+            except (ValueError, UnicodeDecodeError):
+                sample.outcome = "invalid_json"
+                raise ProviderRequestError("invalid_response") from None
+            if not isinstance(payload, dict):
+                raise ProviderRequestError("invalid_response")
         result = {}
         for appid in appids:
             entry = payload.get(str(appid))
@@ -458,6 +494,13 @@ class RAWGClient:
         self.spacing_seconds = spacing_seconds
         self._gate = asyncio.Lock()
         self._next_request = 0.0
+        self._observer: MetadataObservation | None = None
+        # Batch lookups are serial; retain only a fixed classification for the
+        # caller while preserving the public dict-or-None lookup contract.
+        self.last_rejection_reason: str | None = None
+
+    def set_observer(self, observer: MetadataObservation | None) -> None:
+        self._observer = observer
 
     @property
     def configured(self) -> bool:
@@ -476,34 +519,38 @@ class RAWGClient:
             if delay:
                 await asyncio.sleep(delay)
             self._next_request = time.monotonic() + self.spacing_seconds
-        try:
-            response = await self._client.get(
-                f"{RAWG_BASE_URL}{path}",
-                params={**params, "key": self.api_key},
-                headers={"Accept": "application/json"},
-                timeout=self.timeout,
-            )
-            if response.status_code == 429:
-                raise ProviderRequestError("rate_limited")
-            if response.status_code in {401, 403}:
-                raise ProviderRequestError("authentication_failed")
-            if response.status_code != 200:
-                raise ProviderRequestError("provider_unavailable")
-            if len(response.content) > MAX_RESPONSE_BYTES:
-                raise ProviderRequestError("response_too_large")
-            payload = response.json()
-        except ProviderRequestError:
-            raise
-        except httpx.HTTPError:
-            raise ProviderRequestError("network_unavailable") from None
-        except (ValueError, UnicodeDecodeError):
-            raise ProviderRequestError("invalid_response") from None
-        if not isinstance(payload, dict):
-            raise ProviderRequestError("invalid_response")
+        with observe_request(self._observer, "rawg") as sample:
+            try:
+                response = await self._client.get(
+                    f"{RAWG_BASE_URL}{path}",
+                    params={**params, "key": self.api_key},
+                    headers={"Accept": "application/json"},
+                    timeout=self.timeout,
+                )
+                if response.status_code == 429:
+                    raise ProviderRequestError("rate_limited")
+                if response.status_code in {401, 403}:
+                    raise ProviderRequestError("authentication_failed")
+                if response.status_code != 200:
+                    raise ProviderRequestError("provider_unavailable")
+                if len(response.content) > MAX_RESPONSE_BYTES:
+                    raise ProviderRequestError("response_too_large")
+                payload = response.json()
+            except ProviderRequestError:
+                raise
+            except httpx.HTTPError:
+                raise ProviderRequestError("network_unavailable") from None
+            except (ValueError, UnicodeDecodeError):
+                sample.outcome = "invalid_json"
+                raise ProviderRequestError("invalid_response") from None
+            if not isinstance(payload, dict):
+                raise ProviderRequestError("invalid_response")
         return payload
 
     async def lookup_by_steam_id(self, appid: int, title: str) -> dict | None:
+        self.last_rejection_reason = None
         if not self.configured:
+            self.last_rejection_reason = "not_configured"
             return None
         search = await self._get(
             "/games",
@@ -511,6 +558,7 @@ class RAWGClient:
         )
         rows = search.get("results")
         if not isinstance(rows, list):
+            self.last_rejection_reason = "invalid_response"
             return None
         matches = []
         # The RAWG games list does not guarantee store links in its summary objects.
@@ -525,9 +573,11 @@ class RAWGClient:
             if appid in _rawg_store_ids(stores):
                 matches.append(rawg_id)
         if len(matches) != 1:
+            self.last_rejection_reason = "ambiguous_mapping" if matches else "unmatched"
             return None
         detail = await self._get(f"/games/{matches[0]}", {})
         if detail.get("id") != matches[0]:
+            self.last_rejection_reason = "identity_conflict"
             return None
         detail["_playmatch_verified_steam_appid"] = appid
         return detail
@@ -548,6 +598,21 @@ class SteamRawgMetadataProvider:
         self._owns_steam = steam_client is None
         self._owns_rawg = rawg_client is None and self.rawg is not None
         self.request_reservation = 1 + (50 if self.rawg and self.rawg.configured else 0)
+        self._observer: MetadataObservation | None = None
+
+    def set_observer(self, observer: MetadataObservation | None) -> None:
+        self._observer = observer
+        for client in (self.steam, self.rawg):
+            if hasattr(client, "set_observer"):
+                client.set_observer(observer)
+
+    def _record(self, provider, *, outcome, reason=None, fields=()):
+        if self._observer is not None:
+            self._observer.record(provider, outcome=outcome, reason=reason, fields=fields)
+
+    def _skip_rawg(self):
+        if self.rawg is not None and self.rawg.configured:
+            self._record("rawg", outcome="skipped", reason="primary_rejected")
 
     async def __aenter__(self):
         if self._owns_steam:
@@ -563,24 +628,90 @@ class SteamRawgMetadataProvider:
             await self.rawg.__aexit__()
 
     async def lookup_batch(self, appids: list[int]) -> dict[int, dict]:
-        steam_results = await self.steam.lookup_batch(appids)
+        try:
+            steam_results = await self.steam.lookup_batch(appids)
+        except Exception as error:
+            for _ in appids:
+                self._record(
+                    "steam_store",
+                    outcome="rejected",
+                    reason="timeout"
+                    if isinstance(error, TimeoutError)
+                    else getattr(error, "code", None),
+                )
+                self._skip_rawg()
+            raise
         observed_at = datetime.now(UTC).isoformat()
         output = {}
         for appid in appids:
             entry = steam_results[appid]
             if entry.get("error"):
+                self._record("steam_store", outcome="rejected", reason=entry["error"])
+                self._skip_rawg()
                 output[appid] = entry
                 continue
             data = entry["data"]
+            # Count Steam's own fields before an optional supplement can add any.
+            primary, primary_error = normalize_steam_app(data, appid, observed_at)
+            self._record(
+                "steam_store",
+                outcome="rejected" if primary_error else "accepted",
+                reason=primary_error,
+                fields=known_fields(primary["payload"]) if primary else (),
+            )
             supplement = None
+            supplement_error = None
             if self.rawg and self.rawg.configured:
                 try:
                     supplement = await self.rawg.lookup_by_steam_id(
                         appid, str(data.get("name", ""))
                     )
-                except ProviderRequestError:
+                except ProviderRequestError as error:
                     # RAWG is optional: preserve a valid Steam record when the supplement is unavailable.
-                    supplement = None
+                    supplement_error = error.code
             value, error = normalize_steam_app(data, appid, observed_at, rawg=supplement)
+            if self.rawg and self.rawg.configured:
+                if supplement_error:
+                    self._record("rawg", outcome="rejected", reason=supplement_error)
+                elif supplement is None:
+                    self._record(
+                        "rawg",
+                        outcome="rejected",
+                        reason=getattr(self.rawg, "last_rejection_reason", None) or "unmatched",
+                    )
+                elif error:
+                    self._skip_rawg()
+                elif not any(s["provider_id"].startswith("rawg:") for s in value["sources"]):
+                    self._record("rawg", outcome="rejected", reason="invalid_metadata")
+                else:
+                    # RAWG contributes taxonomy only. It never supplies Steam's
+                    # description/platform/language/co-op facts in this adapter.
+                    rawg_genres = _rawg_names(supplement, "genres", 30)
+                    rawg_tags = _rawg_names(supplement, "tags", 60)
+                    fields = set()
+                    if rawg_genres.intersection(value["payload"]["genres"]):
+                        fields.add("genres")
+                    if (rawg_genres | rawg_tags).intersection(value["payload"]["themes"]):
+                        fields.add("themes")
+                    if primary["payload"]["horror"] == "unknown" and any(
+                        tag.casefold() == "horror" for tag in rawg_tags
+                    ):
+                        fields.add("horror")
+                    self._record("rawg", outcome="accepted", fields=fields)
+            elif self.rawg is not None:
+                self._record("rawg", outcome="skipped", reason="not_configured")
             output[appid] = {"error": error} if error else value
         return output
+
+
+def _rawg_names(record: dict, key: str, limit: int) -> set[str]:
+    rows = record.get(key)
+    return (
+        {
+            row["name"].strip()
+            for row in rows[:limit]
+            if isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip()
+        }
+        if isinstance(rows, list)
+        else set()
+    )

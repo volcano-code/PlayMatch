@@ -16,6 +16,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from playmatch.metadata_observation import MetadataObservation, observe_request
+
 from .cheapshark import MAX_RESPONSE_BYTES, ProviderRequestError, parse_retry_after
 
 API_URL = "https://api.igdb.com/v4/games"
@@ -49,6 +51,10 @@ class IGDBClient:
         self._rate_lock = asyncio.Lock()
         self._semaphore = asyncio.Semaphore(8)
         self._next_request = 0.0
+        self._observer: MetadataObservation | None = None
+
+    def set_observer(self, observer: MetadataObservation | None) -> None:
+        self._observer = observer
 
     @property
     def configured(self) -> bool:
@@ -97,35 +103,38 @@ class IGDBClient:
         async with self._token_lock:
             if self._token and time.monotonic() < self._token_expires:
                 return self._token
-            try:
-                response = await self._bounded_post(
-                    TOKEN_URL,
-                    data={
-                        "client_id": self._client_id,
-                        "client_secret": self._client_secret,
-                        "grant_type": "client_credentials",
-                    },
-                )
-                if response.status_code != 200 or len(response.content) > MAX_RESPONSE_BYTES:
-                    raise ProviderRequestError("authentication_failed")
-                payload = response.json()
-                token = payload.get("access_token") if isinstance(payload, dict) else None
-                expires = payload.get("expires_in") if isinstance(payload, dict) else None
-                if (
-                    not isinstance(token, str)
-                    or not token
-                    or not isinstance(expires, int)
-                    or isinstance(expires, bool)
-                    or expires <= 0
-                ):
-                    raise ProviderRequestError("invalid_token_response")
-                self._token = token
-                self._token_expires = time.monotonic() + max(0, expires - min(60, expires / 10))
-                return token
-            except httpx.HTTPError as exc:
-                raise ProviderRequestError("authentication_unavailable") from exc
-            except (ValueError, UnicodeDecodeError) as exc:
-                raise ProviderRequestError("invalid_token_response") from exc
+            with observe_request(self._observer, "igdb", authentication=True) as sample:
+                try:
+                    response = await self._bounded_post(
+                        TOKEN_URL,
+                        data={
+                            "client_id": self._client_id,
+                            "client_secret": self._client_secret,
+                            "grant_type": "client_credentials",
+                        },
+                    )
+                    if response.status_code == 429:
+                        sample.outcome = "rate_limited"
+                    if response.status_code != 200 or len(response.content) > MAX_RESPONSE_BYTES:
+                        raise ProviderRequestError("authentication_failed")
+                    payload = response.json()
+                    token = payload.get("access_token") if isinstance(payload, dict) else None
+                    expires = payload.get("expires_in") if isinstance(payload, dict) else None
+                    if (
+                        not isinstance(token, str)
+                        or not token
+                        or not isinstance(expires, int)
+                        or isinstance(expires, bool)
+                        or expires <= 0
+                    ):
+                        raise ProviderRequestError("invalid_token_response")
+                    self._token = token
+                    self._token_expires = time.monotonic() + max(0, expires - min(60, expires / 10))
+                    return token
+                except httpx.HTTPError as exc:
+                    raise ProviderRequestError("authentication_unavailable") from exc
+                except (ValueError, UnicodeDecodeError) as exc:
+                    raise ProviderRequestError("invalid_token_response") from exc
 
     async def _rate_gate(self) -> None:
         # One shared client is required per process. Start spacing > 250ms keeps
@@ -142,19 +151,39 @@ class IGDBClient:
             token = await self._get_token()
             async with self._semaphore:
                 await self._rate_gate()
-                try:
-                    response = await self._bounded_post(
-                        API_URL,
-                        content=body.encode("utf-8"),
-                        headers={
-                            "Client-ID": self._client_id,
-                            "Authorization": "Bearer " + token,
-                            "Accept": "application/json",
-                            "Content-Type": "text/plain",
-                        },
+                with observe_request(self._observer, "igdb") as sample:
+                    try:
+                        response = await self._bounded_post(
+                            API_URL,
+                            content=body.encode("utf-8"),
+                            headers={
+                                "Client-ID": self._client_id,
+                                "Authorization": "Bearer " + token,
+                                "Accept": "application/json",
+                                "Content-Type": "text/plain",
+                            },
+                        )
+                    except httpx.HTTPError as exc:
+                        raise ProviderRequestError("network_unavailable") from exc
+                    if response.status_code == 200:
+                        if len(response.content) > MAX_RESPONSE_BYTES:
+                            raise ProviderRequestError("response_too_large")
+                        try:
+                            rows = response.json()
+                        except (ValueError, UnicodeDecodeError) as exc:
+                            raise ProviderRequestError("invalid_json") from exc
+                        if not isinstance(rows, list) or any(
+                            not isinstance(row, dict) for row in rows
+                        ):
+                            raise ProviderRequestError("invalid_response")
+                        return rows
+                    sample.outcome = (
+                        "rate_limited"
+                        if response.status_code == 429
+                        else "authentication_failed"
+                        if response.status_code in {401, 403}
+                        else "upstream_unavailable"
                     )
-                except httpx.HTTPError as exc:
-                    raise ProviderRequestError("network_unavailable") from exc
             if response.status_code == 401 and not refreshed:
                 # Invalidate only the token used by this call; another concurrent
                 # call may already have refreshed it.
@@ -173,15 +202,6 @@ class IGDBClient:
                 continue
             if response.status_code != 200:
                 raise ProviderRequestError("upstream_unavailable")
-            if len(response.content) > MAX_RESPONSE_BYTES:
-                raise ProviderRequestError("response_too_large")
-            try:
-                rows = response.json()
-            except (ValueError, UnicodeDecodeError) as exc:
-                raise ProviderRequestError("invalid_json") from exc
-            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-                raise ProviderRequestError("invalid_response")
-            return rows
         raise ProviderRequestError("upstream_unavailable")
 
     async def search_games(self, query: str, *, limit: int = 20) -> dict[str, Any]:

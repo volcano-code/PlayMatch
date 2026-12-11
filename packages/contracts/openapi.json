@@ -1288,6 +1288,22 @@
             "type": "integer",
             "title": "Retrieval Candidate Limit"
           },
+          "metadata_provider": {
+            "type": "string",
+            "enum": [
+              "steam_rawg",
+              "steam_store",
+              "igdb"
+            ],
+            "title": "Metadata Provider"
+          },
+          "rawg_configured": {
+            "type": "boolean",
+            "title": "Rawg Configured"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/MetadataQuality"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -1312,6 +1328,9 @@
           "request_budget",
           "refresh_seconds",
           "retrieval_candidate_limit",
+          "metadata_provider",
+          "rawg_configured",
+          "quality",
           "notes"
         ],
         "title": "EnrichmentStatus"
@@ -1627,6 +1646,168 @@
           "max_documents"
         ],
         "title": "IndexStatus"
+      },
+      "MetadataProviderQuality": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "steam_store",
+              "rawg",
+              "igdb"
+            ],
+            "title": "Provider"
+          },
+          "requests": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Requests"
+          },
+          "succeeded": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Succeeded"
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Failed"
+          },
+          "auth_requests": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Auth Requests"
+          },
+          "duration_ms_total": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Duration Ms Total"
+          },
+          "duration_ms_max": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Duration Ms Max"
+          },
+          "mean_duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Duration Ms"
+          },
+          "accepted": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Accepted"
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rejected"
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Skipped"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Reasons"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "requests",
+          "succeeded",
+          "failed",
+          "auth_requests",
+          "duration_ms_total",
+          "duration_ms_max",
+          "mean_duration_ms",
+          "accepted",
+          "rejected",
+          "skipped",
+          "reasons",
+          "fields"
+        ],
+        "title": "MetadataProviderQuality"
+      },
+      "MetadataQuality": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_observed",
+              "observed"
+            ],
+            "title": "Status"
+          },
+          "window_days": {
+            "type": "integer",
+            "const": 30,
+            "title": "Window Days",
+            "default": 30
+          },
+          "window_start_at": {
+            "type": "number",
+            "title": "Window Start At"
+          },
+          "observed_batches": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Observed Batches"
+          },
+          "last_observed_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Observed At"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MetadataProviderQuality"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "window_start_at",
+          "observed_batches",
+          "last_observed_at",
+          "providers",
+          "notes"
+        ],
+        "title": "MetadataQuality"
       },
       "NotificationItem": {
         "properties": {

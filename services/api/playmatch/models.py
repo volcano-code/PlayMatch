@@ -307,3 +307,21 @@ class EnrichmentState(Base):
     request_day: Mapped[int] = mapped_column(Integer, default=0)
     reserved_requests: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(String(48))
+
+
+class MetadataQualityReceipt(Base):
+    """Batch idempotency receipts; no request URLs, credentials or game content."""
+
+    __tablename__ = "metadata_quality_receipts"
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    day: Mapped[int] = mapped_column(Integer, index=True)
+    observed_at: Mapped[float] = mapped_column(Float)
+
+
+class MetadataQualityDaily(Base):
+    """Bounded per-source counters, grouped by batch completion UTC date."""
+
+    __tablename__ = "metadata_quality_daily"
+    day: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16), primary_key=True)
+    counts: Mapped[dict] = mapped_column(JSON)

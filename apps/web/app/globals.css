@@ -2672,3 +2672,82 @@ a {
 .steam-directory-list a {
   flex-shrink: 0;
 }
+
+.metadata-quality {
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line, #334155);
+}
+.metadata-quality h3,
+.metadata-quality h4,
+.metadata-quality h5 {
+  margin: 0 0 0.6rem;
+}
+.metadata-quality h3 {
+  font-size: 1rem;
+}
+.metadata-quality-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0;
+}
+.metadata-quality-provider {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--line, #334155);
+  border-radius: 12px;
+}
+.metadata-quality-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.2rem;
+  margin: 0.7rem 0;
+}
+.metadata-quality-counts dt {
+  color: var(--muted, #94a3b8);
+  font-size: 0.75rem;
+}
+.metadata-quality-counts dd {
+  margin: 0.2rem 0 0;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.metadata-quality-details summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.4rem 0;
+}
+.metadata-quality-details summary:focus-visible {
+  outline: 2px solid var(--mint, #b9e3ca);
+  outline-offset: 3px;
+}
+.metadata-quality-details table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+.metadata-quality-details caption {
+  text-align: left;
+  color: var(--muted, #94a3b8);
+  margin-bottom: 0.5rem;
+}
+.metadata-quality-details th,
+.metadata-quality-details td {
+  text-align: left;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line, #334155);
+  overflow-wrap: anywhere;
+}
+.metadata-quality-details th {
+  font-weight: 500;
+  padding-right: 0.7rem;
+}
+.metadata-quality-details ul,
+.metadata-quality-notes {
+  padding-left: 1.2rem;
+  color: var(--muted, #94a3b8);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
