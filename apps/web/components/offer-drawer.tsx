@@ -227,7 +227,9 @@ export function OfferDrawer({
                 {error}
               </p>
             )}
-            <p className="fine-print">当前仅保存收藏与目标价，尚未启用自动价格监控或通知。</p>
+            <p className="fine-print">
+              保存后可在“我的收藏”中明确开启一次性站内提醒，并主动查价检查；不会自动持续监控或发送邮件。
+            </p>
           </section>
           <section className="detail-section">
             <h3>资料与来源</h3>

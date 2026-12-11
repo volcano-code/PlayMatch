@@ -69,10 +69,14 @@ SSE 事件先写数据库，客户端按序读取；代理需要保留流式传�
 - `GET /api/v1/capabilities`：实际数据、推荐、价格与执行模式。
 - `GET /api/v1/providers/health`：配置状态，不做外部请求，也不把未探测服务标记为健康。
 - `GET /api/v1/catalog/steam/status`：Steam 身份同步状态、游标、最近心跳和失败信息。
-- `GET /api/v1/catalog/enrichment/status`：IGDB 补全配置、worker 状态、批次、积压和可用资料情况。
+- `GET /api/v1/catalog/enrichment/status`：当前资料源、worker 状态、批次、积压、可用资料及30个UTC日期内按来源质量观测。实际请求与预算预留分别展示。
 - `scripts/probe_providers.py --live`：明确触发少量只读供应商查询；不会订阅提醒或访问购买跳转。
 
-Steam 身份目录与推荐资料目录是两层数据。发现的 AppID/名称不自动成为推荐候选；IGDB 补全只有通过精确身份、PC/基础游戏及证据检查后才会进入推荐。默认离线推荐资料仍为48款。v0.8 的大目录推荐使用 SQL 倒排词项召回有限候选，不是全库 ANN；10,000 条资料和100,000条身份的合成容量测试不是实际商店覆盖率或生产 P95。
+Steam 身份目录与推荐资料目录是两层数据。发现的 AppID/名称不自动成为推荐候选；资料补全只有通过精确身份、PC/基础游戏及证据检查后才会进入推荐。默认离线推荐资料仍为48款。v0.8 的大目录推荐使用 SQL 倒排词项召回有限候选，不是全库 ANN；10,000 条资料和100,000条身份的合成容量测试不是实际商店覆盖率或生产 P95。
+
+v0.9 P1.3包含迁移0009，增加质量回执及按UTC日期／来源汇总。升级前备份数据库并停止旧API及worker，保留数据库卷，待新API迁移成功后恢复worker。质量观测与资料写入分开提交；进程强杀或数据库不可用可能丢失未保存的观测，不能把报告当作供应商账单。
+
+Metadata profile现在使用 `python -m playmatch.metadata_worker --health` 检查近期数据库心跳。健康检查不请求上游，不执行迁移或补全；供应商失败应查看状态和错误原因。详细口径与保留期见 [metadata-quality-v09.md](metadata-quality-v09.md)。
 
 价格能力仍是用户触发的 US/USD CheapShark 观测报价与一次性站内提醒，不是后台持续抓价、外部邮件或国区报价。价格/版本/激活不确定性必须保留。
 

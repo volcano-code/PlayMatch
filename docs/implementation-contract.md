@@ -213,3 +213,37 @@ behavior. Existing vector limits remain and no global ANN claim is made.
 Game payload schema and prior frozen evaluation files are unchanged. See
 [metadata-enrichment-v08.md](metadata-enrichment-v08.md) for field evidence,
 activation, limits, freshness and fixtures.
+
+## v0.9 P1.3 metadata quality observations
+
+GET `/api/v1/catalog/enrichment/status` additionally exposes typed
+`metadata_provider:steam_rawg|steam_store|igdb`, `rawg_configured:boolean`, and
+`quality:MetadataQuality`. These provider settings previously existed internally
+but were omitted by the response model; they are now exported in OpenAPI and TypeScript.
+
+`quality` contains status (`not_observed|observed`), window_days=30,
+window_start_at (UTC epoch), observed_batches, last_observed_at, providers and notes.
+Each observed provider (`steam_store|rawg|igdb`) has requests, succeeded, failed,
+auth_requests (a subset of requests), duration_ms_total, duration_ms_max,
+mean_duration_ms (null without HTTP attempts), accepted/rejected/skipped,
+fixed-vocabulary reasons and fields counts. Reasons use `request:<code>` or
+`record:<code>`; arbitrary upstream messages and URLs are never retained.
+
+The window includes the current UTC date and 29 preceding dates, attributed by
+batch persistence time. Acceptance refers to provider-stage normalization, not
+database commits or distinct games. Field coverage uses accepted observations as
+the denominator and only attributes fields contributed by that source. Refreshes
+are repeated observations. Current eligible catalog counts remain separate.
+
+Migration 0009 adds receipt deduplication and per-day/source aggregates. Recording
+is a separate transaction from catalog application, including when the catalog
+lease was lost or application rolled back. The existing scheduler row serializes
+counter writes without granting catalog ownership. A receipt is committed with its
+aggregate atomically. Data retention and receipt deduplication cover 30 UTC dates;
+old rows are pruned only on a new observation write. GET performs no cleanup or
+provider calls. Forced termination or storage failure may lose unpersisted metrics;
+quota reservations are never converted into guessed actual calls.
+
+`python -m playmatch.metadata_worker --health` checks only a recent stored heartbeat,
+never provider availability, and performs no migration or ingestion. See
+[metadata-quality-v09.md](metadata-quality-v09.md).

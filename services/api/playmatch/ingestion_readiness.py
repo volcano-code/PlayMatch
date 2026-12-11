@@ -120,7 +120,7 @@ def build_config_report(settings: Settings) -> dict:
         "warnings": [
             "Configured credentials are not proof of successful authentication or synchronization.",
             "Steam discovery identities are not recommendation-ready game metadata.",
-            "IGDB enrichment only processes identities already present in the Steam directory.",
+            "Metadata enrichment only processes identities already present in the Steam directory.",
             "This command does not start workers, call providers, or modify the database.",
         ],
     }

@@ -258,6 +258,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             "metadata_enrichment": {
                 "enabled": settings.metadata_enrichment_enabled,
                 "configured": settings.metadata_configured,
+                "provider": settings.metadata_provider,
                 "status_url": "/api/v1/catalog/enrichment/status",
             },
             "candidate_generation": "sql_postings_then_rerank",
@@ -282,7 +283,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             "execution_mode": "durable_sql_" + settings.run_execution_mode,
             "run_max_attempts": settings.run_max_attempts,
             "limitations": [
-                "目录包含来源整理记录、审核导入及可选的自动 IGDB 补全；运行状态与覆盖量分别展示。",
+                "目录包含来源整理记录、审核导入及可选的多来源资料补全；运行状态与覆盖量分别展示。",
                 "默认 BM25；向量融合需显式配置，实际模式与降级原因见每次任务。",
                 "仅查询 CheapShark US/USD 观测报价，不提供中国区人民币价格。",
                 "版本与地区激活资格未核验的报价不会标记为保证可购买的最低价。",
@@ -840,6 +841,18 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 if settings.igdb_client_id and settings.igdb_client_secret
                 else "not_configured",
                 "catalog_sync_enabled": False,
+            },
+            "steam_store": {
+                "status": "configured_unprobed",
+                "selected": settings.metadata_provider in {"steam_store", "steam_rawg"},
+                "live_probe_performed": False,
+                "endpoint_support": "undocumented_best_effort",
+            },
+            "rawg": {
+                "status": "configured_unprobed" if settings.rawg_configured else "not_configured",
+                "selected": settings.metadata_provider == "steam_rawg",
+                "optional": True,
+                "live_probe_performed": False,
             },
             "notifications": {
                 "status": "in_app_outbox",
