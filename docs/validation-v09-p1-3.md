@@ -33,7 +33,24 @@ The authoring environment could not download the pinned Playwright browser (HTTP
 
 The workflow runs the full Python suite, existing isolated PostgreSQL suites, and a new isolated `metadata_quality_test` database suite. It also runs frontend build/browser flows, default containers, the actual same-origin quality API empty state, and existing worker/notification/catalog fixtures.
 
-Final workflow results will be recorded here after the branch run completes. Until then, this section describes configured gates, not their outcome.
+Source commit: `019eb38b5699d7eb995d7c4b866a3fa4745a62a8`.
+[Push CI run 48794479597](https://github.com/volcano-code/PlayMatch/actions/runs/48794479597) passed all three jobs: Python/PostgreSQL, Web/browser, and container startup.
+
+| Executed gate | Actual result |
+| --- | --- |
+| Full Python suite | 450 passed in 34.91s |
+| Metadata quality on isolated PostgreSQL | 23 passed in 1.33s; overlapping subset, not additional unique tests |
+| Frontend unit tests | 27 passed, 0 failed, 0 skipped |
+| Playwright browser flows | 27 passed in 43.9s; no failures or retries |
+| TypeScript, formatting and production build | Passed |
+| Exported OpenAPI | Current, 28 paths |
+| PostgreSQL migrations, authentication, events and restart persistence | Passed |
+| Same-origin quality status through running containers | Passed; default provider steam_rawg, not_observed, empty providers |
+| Existing worker, notification and metadata-to-recommendation container fixtures | Passed; synthetic suppliers, real SQL and HTTP |
+| Existing PostgreSQL import/index/queue/notification/Steam/provenance suites and synthetic scale gates | Passed |
+
+The browser checks include a real-backend disabled/unobserved state, synthetic request-versus-budget and field-denominator semantics, read-only refresh failure/recovery, and compatibility with an older API that has no quality field.
+The acceptance-record commit changes documentation only. Its automatic checks remain visible in [PR #19](https://github.com/volcano-code/PlayMatch/pull/19); the counts above are tied to the source commit and run explicitly identified here.
 
 ## Boundaries
 

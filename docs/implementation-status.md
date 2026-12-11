@@ -10,6 +10,7 @@
 - 前端资料面板、Python/TypeScript/OpenAPI契约、配置状态与旧文案已对齐；补充metadata worker只读心跳检查。
 - 来源阶段接受不是成功入库，重复观测不是不同游戏数；未持久化请求可能因强杀／数据库不可用而缺失。没有真实上游扩库、账单精确性或推荐质量提升声明。
 - 验证记录见 [P1.3验收](validation-v09-p1-3.md)；默认推荐目录仍48款。
+- 源码提交 `019eb38b5699d7eb995d7c4b866a3fa4745a62a8` 的 [GitHub CI](https://github.com/volcano-code/PlayMatch/actions/runs/48794479597) 三个job全部通过：Python 450项、前端单元27项、Playwright 27项；质量持久化在独立PostgreSQL上复跑23项通过（是全量测试的重叠子集）。改动位于 [PR #19](https://github.com/volcano-code/PlayMatch/pull/19)，尚未合入main。
 
 ## 已有基线：v0.9 多数据源 Metadata Engine
 
