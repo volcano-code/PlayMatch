@@ -752,16 +752,31 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             idle = 0
             while not await request.is_disconnected():
                 with app.state.database.sessions() as fresh:
-                    rows = list(
-                        fresh.scalars(
-                            select(RunEventRecord)
-                            .where(RunEventRecord.run_id == run_id, RunEventRecord.sequence > after)
-                            .order_by(RunEventRecord.sequence)
+                    # One statement gives events and status the same snapshot.
+                    # A later commit cannot mark this batch terminal without
+                    # also including its result and done. The outer join keeps
+                    # a status row even when Last-Event-ID is up to date.
+                    rows = fresh.execute(
+                        select(
+                            RunRecord.status,
+                            RunEventRecord.sequence,
+                            RunEventRecord.event,
+                            RunEventRecord.payload,
                         )
-                    )
-                    status = fresh.get(RunRecord, run_id).status
-                    events = [(row.sequence, row.event, row.payload) for row in rows]
-                for sequence, name, payload in events:
+                        .outerjoin(
+                            RunEventRecord,
+                            (RunEventRecord.run_id == RunRecord.id)
+                            & (RunEventRecord.sequence > after),
+                        )
+                        .where(RunRecord.id == run_id)
+                        .order_by(RunEventRecord.sequence)
+                    ).all()
+                if not rows:
+                    break
+                status = rows[0].status
+                for _, sequence, name, payload in rows:
+                    if sequence is None:
+                        continue
                     yield f"id: {sequence}\nevent: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
                     after = sequence
                 if status in TERMINAL:

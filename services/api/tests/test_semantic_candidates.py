@@ -368,7 +368,10 @@ def test_api_worker_semantic_only_then_explicit_stale_fallback(db, cfg, active, 
         created = response.json()
         headers = {"X-Run-Token": created["access_token"]}
         path = f"/api/v1/runs/{created['id']}"
-        assert "event: done" in api.get(path + "/events", headers=headers).text
+        # Keep the ephemeral authorization header out of assertion output.
+        stream = api.get(path + "/events", headers=headers)
+        event_names = [line for line in stream.text.splitlines() if line.startswith("event: ")]
+        assert event_names[-2:] == ["event: result", "event: done"]
         return api.get(path, headers=headers).json()
 
     with TestClient(create_app(cfg, catalog=[])) as api:
