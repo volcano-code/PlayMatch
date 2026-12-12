@@ -61,7 +61,13 @@ def evaluate(dataset: dict, retrieval_mode: str = "keyword_baseline") -> dict:
     catalog_path = Path(os.getenv("PLAYMATCH_CATALOG_PATH", ROOT / "data/catalog.json"))
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     valid_ids = {row["id"] for row in catalog}
-    settings = Settings(_env_file=None, llm_api_key="", llm_model="", retrieval_mode=retrieval_mode)
+    settings = Settings(
+        _env_file=None,
+        llm_api_key="",
+        llm_model="",
+        retrieval_mode=retrieval_mode,
+        steam_cn_prices_enabled=False,
+    )
     graph = build_graph(settings, lambda *_: None)
     evaluated = []
     no_network = "Offline evaluation attempted network access"

@@ -238,6 +238,7 @@ def run(
     with _offline(), TemporaryDirectory(prefix="playmatch-p3-") as directory:
         settings = Settings(
             _env_file=None,
+            steam_cn_prices_enabled=False,
             database_url=f"sqlite:///{directory}/benchmark.db",
             embedding_base_url="http://127.0.0.1:9090/v1",
             embedding_model=MODEL,

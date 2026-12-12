@@ -174,6 +174,7 @@ def evaluate(raw: dict, catalog: list[dict]) -> dict:
         for mode in MODES:
             settings = Settings(
                 _env_file=None,
+                steam_cn_prices_enabled=False,
                 llm_api_key="",
                 llm_model="",
                 retrieval_mode="bm25" if mode == "bm25_without_aliases" else mode,

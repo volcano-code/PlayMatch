@@ -61,6 +61,7 @@ def configure(folder):
     env_file = folder / "deployment.env"
     env_file.touch(mode=0o600)
     env_file.write_text(
+        "STEAM_CN_PRICES_ENABLED=false\n"
         f"POSTGRES_PASSWORD={secrets.token_hex(24)}\n"
         f"PLAYMATCH_PROXY_SECRET={secrets.token_hex(32)}\n"
         f"PLAYMATCH_PUBLIC_AUTHORITY={authority}\n"

@@ -90,7 +90,7 @@ v0.9 P1.3包含迁移0009，增加质量回执及按UTC日期／来源汇总。�
 
 Metadata profile现在使用 `python -m playmatch.metadata_worker --health` 检查近期数据库心跳。健康检查不请求上游，不执行迁移或补全；供应商失败应查看状态和错误原因。详细口径与保留期见 [metadata-quality-v09.md](metadata-quality-v09.md)。
 
-价格能力仍是用户触发的 US/USD CheapShark 观测报价与一次性站内提醒，不是后台持续抓价、外部邮件或国区报价。价格/版本/激活不确定性必须保留。
+用户可主动查询 Steam 商店 CN/CNY 或 CheapShark US/USD 观测报价。一次性站内提醒仅限 US/USD。部署前按[地区报价说明](regional-prices-v09.md)检查适用范围和连通性。需要关闭中国区查价时，在 API 和推荐 worker 同时设置 `STEAM_CN_PRICES_ENABLED=false` 并重启。
 
 ## Steam / Metadata 运行预检
 

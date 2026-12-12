@@ -1395,12 +1395,38 @@
               "configured"
             ],
             "title": "Account Email"
+          },
+          "pricing_regions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PriceRegion"
+            },
+            "propertyNames": {
+              "enum": [
+                "US",
+                "CN"
+              ]
+            },
+            "type": "object",
+            "title": "Pricing Regions"
+          },
+          "supported_price_countries": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CN"
+              ]
+            },
+            "type": "array",
+            "title": "Supported Price Countries"
           }
         },
         "additionalProperties": true,
         "type": "object",
         "required": [
-          "account_email"
+          "account_email",
+          "pricing_regions",
+          "supported_price_countries"
         ],
         "title": "Capabilities"
       },
@@ -2265,25 +2291,32 @@
         "properties": {
           "id": {
             "type": "string",
+            "minLength": 1,
             "title": "Id"
           },
           "store": {
             "type": "string",
+            "minLength": 1,
             "title": "Store"
           },
           "price_minor": {
             "type": "integer",
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Price Minor"
           },
           "regular_price_minor": {
             "type": "integer",
+            "maximum": 100000000.0,
             "minimum": 0.0,
             "title": "Regular Price Minor"
           },
           "currency": {
             "type": "string",
-            "const": "USD",
+            "enum": [
+              "USD",
+              "CNY"
+            ],
             "title": "Currency"
           },
           "url": {
@@ -2292,6 +2325,10 @@
           },
           "country": {
             "type": "string",
+            "enum": [
+              "US",
+              "CN"
+            ],
             "title": "Country"
           },
           "fetched_at": {
@@ -2311,7 +2348,30 @@
           },
           "edition": {
             "type": "string",
+            "minLength": 1,
             "title": "Edition"
+          },
+          "edition_scope": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "app",
+              "package"
+            ],
+            "title": "Edition Scope",
+            "default": "listing"
+          },
+          "package_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Id"
           },
           "activation_status": {
             "type": "string",
@@ -2328,7 +2388,10 @@
           },
           "provider": {
             "type": "string",
-            "const": "cheapshark",
+            "enum": [
+              "cheapshark",
+              "steam_store"
+            ],
             "title": "Provider"
           }
         },
@@ -2355,18 +2418,39 @@
             "type": "string",
             "title": "Game Id"
           },
+          "steam_app_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Steam App Id"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cheapshark",
+              "steam_store"
+            ],
+            "title": "Provider"
+          },
           "supported": {
             "type": "boolean",
             "title": "Supported"
           },
           "country": {
             "type": "string",
+            "enum": [
+              "US",
+              "CN"
+            ],
             "title": "Country"
           },
           "currency": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "USD",
+                  "CNY"
+                ]
               },
               {
                 "type": "null"
@@ -2441,6 +2525,8 @@
         "type": "object",
         "required": [
           "game_id",
+          "steam_app_id",
+          "provider",
           "supported",
           "country",
           "currency",
@@ -2451,6 +2537,37 @@
           "notices"
         ],
         "title": "OfferResponse"
+      },
+      "PriceRegion": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD",
+              "CNY"
+            ],
+            "title": "Currency"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cheapshark",
+              "steam_store"
+            ],
+            "title": "Provider"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "provider",
+          "enabled"
+        ],
+        "title": "PriceRegion"
       },
       "Recommendation": {
         "properties": {

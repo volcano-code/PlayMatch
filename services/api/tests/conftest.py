@@ -42,6 +42,12 @@ def game(
     }
 
 
+@pytest.fixture(autouse=True)
+def offline_cn_prices(monkeypatch):
+    """Opt in to CN lookups only in tests that install a fixture provider."""
+    monkeypatch.setenv("STEAM_CN_PRICES_ENABLED", "false")
+
+
 @pytest.fixture
 def catalog():
     return [

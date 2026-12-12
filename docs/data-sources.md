@@ -44,7 +44,7 @@ CheapShark documents USD pricing and generally hourly updates, with possible
 variation. PlayMatch enables only its US / USD comparison surface. This is not a
 certification that every listed key activates in the United States: the provider
 does not supply enough verified activation/edition information for that claim.
-`country=CN` therefore returns `unsupported` without querying or converting USD.
+For `country=CN` the API uses the [Steam Store adapter](regional-prices-v09.md). It never asks CheapShark for yuan prices or converts USD.
 
 Prices use exact integer cents via Decimal. Invalid money, mismatched AppIDs,
 obvious DLC/soundtrack/upgrade products and duplicate deals are filtered. Surviving
@@ -100,8 +100,9 @@ the official docs describe free access, with a commercial partnership process.
   or complete Chinese-region coverage. No ITAD data or API key is used here.
 - [Steam's official IStoreService](https://partner.steamgames.com/doc/webapi/IStoreService)
   documents the catalog and change indicators. It is not assumed to supply a
-  guaranteed general-purpose price API. No undocumented Store API is a runtime
-  dependency of this release.
+  guaranteed general-purpose price API. Regional CNY lookups use the separate
+  undocumented Store appdetails endpoint on a best-effort basis. It can be disabled
+  independently of directory synchronization and metadata enrichment.
 - [Steam Store Widget](https://partner.steamgames.com/doc/marketing/widget) can
   display a store purchase option. It is not a backend comparison feed.
 

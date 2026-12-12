@@ -214,7 +214,7 @@ jobs:
       - run: docker compose up --build -d --wait --wait-timeout 120
       - name: Check same-origin API proxy
         run: |
-          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["agent_mode"] == "rules"; assert d["supported_price_countries"] == ["US"]'
+          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["agent_mode"] == "rules"; assert d["supported_price_countries"] == ["US", "CN"]; assert d["price_alerts"]["supported_price_countries"] == ["US"]'
       - name: Check unobserved metadata quality through actual API proxy
         run: |
           curl --fail --silent http://127.0.0.1:3000/api/v1/catalog/enrichment/status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["metadata_provider"] == "steam_rawg"; assert d["quality"]["status"] == "not_observed"; assert d["quality"]["providers"] == []'

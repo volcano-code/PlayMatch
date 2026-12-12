@@ -9,6 +9,8 @@ import math
 import re
 from collections import Counter
 from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
 from typing import TypedDict
 
 import httpx
@@ -18,8 +20,10 @@ from pydantic import BaseModel, Field
 from playmatch.config import Settings
 from playmatch.followup import clarification, merge_intent, retrieval_query
 from playmatch.providers.cheapshark import CheapSharkClient
+from playmatch.providers.steam_prices import SteamPriceClient
 from playmatch.rerank import MAX_RERANK_POOL, rerank
 from playmatch.retrieval import search_catalog
+from playmatch.schemas import PRICE_MARKETS, Offer, OfferResponse
 
 THEME_WORDS = {
     "放松": ["放松", "轻松", "治愈", "休闲", "解压", "cozy", "relax", "chill"],
@@ -64,6 +68,45 @@ class WorkflowState(TypedDict, total=False):
     mode: str
 
 
+# Prefix and suffix must both agree with the selected market. Explicit foreign
+# units cannot silently fall back to the form's regional default.
+_UNITS = {
+    "CN": {"元", "人民币", "块钱", "块", "cny", "rmb", "¥", "￥"},
+    "US": {"美元", "美金", "刀", "usd", "us$", "$", "dollars", "dollar"},
+}
+_CURRENCY = (
+    r"人民币|美元|美金|刀|块钱|块|日元|日圆|港元|欧元|澳元|加元|港币|英镑|韩元|韩币|新台币|台币|"
+    r"新加坡元|新币|卢布|卢比|泰铢|元|us\$|\$|¥|￥|€|£|₩|usd|cny|rmb|dollars?|"
+    r"jpy|eur|hkd|gbp|cad|aud|krw|twd|sgd|rub|inr|thb"
+)
+_BUDGET = re.compile(
+    rf"(预算|不超过|(?<![a-z])(?:under|below))\s*(?:为|约|是|上限)?\s*[:：]?\s*"
+    rf"({_CURRENCY})?\s*(\d+(?:\.\d{{1,2}})?)(?!\d|\.\d|,\d)\s*({_CURRENCY})?"
+)
+
+
+def _regional_budget(request: dict, query: str) -> tuple[int | None, str | None]:
+    supplied = request.get("budget_minor")
+    budget = supplied
+    units = _UNITS.get(request["country"], set())
+    for match in _BUDGET.finditer(query):
+        marker, prefix, amount, suffix = match.groups()
+        # "under 10 GB" and "不超过 3 小时" do not authorize a price lookup.
+        if not (prefix or suffix):
+            # Only a standalone amount defaults to the selected currency.
+            # An unfamiliar suffix could be a unit or another currency.
+            if marker != "预算" or re.match(r"[^，,。.!！？?、；;]", query[match.end() :]):
+                continue
+        if any(unit and unit not in units for unit in (prefix, suffix)):
+            return (
+                supplied,
+                "文字预算币种与所选地区不一致。请修改地区或说明预算币种，系统未进行汇率换算。",
+            )
+        if budget is None:
+            budget = min(int(Decimal(amount) * 100), 1_000_000)
+    return budget, None
+
+
 def rule_intent(request: dict) -> dict:
     query = request["query"].casefold()
     chinese_optional = bool(
@@ -89,7 +132,7 @@ def rule_intent(request: dict) -> dict:
                 break
     themes = [theme for theme in themes if theme not in excluded_themes]
     players = None
-    match = re.search(r"([2-9]|[1-6][0-9])\s*(?:人|players?)", query)
+    match = re.search(r"([2-9]|[1-6][0-9])\s*(?:人(?!民币)|players?)", query)
     if match:
         players = int(match.group(1))
     for word, count in {
@@ -126,28 +169,7 @@ def rule_intent(request: dict) -> dict:
             query,
         )
     )
-    budget = request.get("budget_minor")
-    currency_conflict = None
-    mentioned_money = re.search(
-        r"(?:预算|不超过|under|below)\s*\$?\s*(\d+(?:\.\d{1,2})?)\s*(美元|元|usd|cny|人民币)", query
-    )
-    if mentioned_money:
-        mentioned_cny = mentioned_money.group(2) in {"元", "cny", "人民币"}
-        if mentioned_cny != (request["country"] == "CN"):
-            currency_conflict = (
-                "文字预算币种与所选地区不一致。请修改地区或说明预算币种；系统未进行汇率换算。"
-            )
-    if budget is None:
-        currency_pattern = (
-            r"(?:预算|不超过|under|below)\s*\$?\s*(\d+(?:\.\d{1,2})?)\s*(美元|元|usd|cny|人民币)?"
-        )
-        amount = re.search(currency_pattern, query)
-        if amount:
-            unit = amount.group(2) or ("美元" if request["country"] == "US" else "元")
-            if (unit in {"元", "cny", "人民币"}) == (request["country"] == "CN"):
-                from decimal import Decimal
-
-                budget = min(int(Decimal(amount.group(1)) * 100), 1_000_000)
+    budget, currency_conflict = _regional_budget(request, query)
     return {
         "themes": themes,
         "excluded_themes": excluded_themes,
@@ -340,13 +362,56 @@ def filter_candidates(
     return accepted[:limit], warnings
 
 
+BUDGET_TIMEOUT_SECONDS = 8
+
+
 async def _prices_for(candidates: list[dict], country: str) -> list[dict]:
-    async with CheapSharkClient(timeout=4, max_retries=0) as provider:
-        # At most five games, no polling. Serial requests respect the small provider.
-        result = []
-        for row in candidates:
-            result.append(await provider.get_offers(row["game"]["steam_app_id"], country))
-        return result
+    # Preserve alignment on provider failures and keep completed observations.
+    prices = [{} for _ in candidates]
+    if country not in PRICE_MARKETS:
+        return prices
+    provider = (
+        SteamPriceClient(timeout=4)
+        if country == "CN"
+        else CheapSharkClient(timeout=4, max_retries=0)
+    )
+    try:
+        async with asyncio.timeout(BUDGET_TIMEOUT_SECONDS), provider:
+            for index, row in enumerate(candidates[:5]):
+                response = await provider.get_offers(row["game"]["steam_app_id"], country)
+                if not isinstance(response, dict) or response.get("status") not in (
+                    "ok",
+                    "partial",
+                ):
+                    break
+                prices[index] = response
+    except (TimeoutError, httpx.HTTPError):
+        pass
+    return prices
+
+
+def _budget_offers(game: dict, raw: dict, country: str) -> list[Offer]:
+    if not raw:
+        return []
+    try:
+        return OfferResponse.from_provider(
+            raw=raw, game_id=game["id"], steam_app_id=game["steam_app_id"], country=country
+        ).offers
+    except ValueError:
+        return []
+
+
+def _cn_observation(offer: Offer, budget_minor: int) -> str:
+    # A store observation is evidence for the explanation only, never eligibility.
+    scope = f"购买包 {offer.package_id}" if offer.package_id else "应用页"
+    uncertainty = "激活资格未知" if offer.package_id else "版本和激活资格未知"
+    amount = f"¥{offer.price_minor // 100}.{offer.price_minor % 100:02d}"
+    comparison = "，高于输入金额" if offer.price_minor > budget_minor else ""
+    fetched = datetime.fromisoformat(offer.fetched_at).astimezone(UTC)
+    return (
+        f"Steam 中国区{scope}观测价 {amount}（CNY）{comparison}。{uncertainty}，预算尚未核验。"
+        f"抓取于 {fetched:%Y-%m-%d %H:%M:%S} UTC。"
+    )
 
 
 def build_graph(
@@ -470,37 +535,40 @@ def build_graph(
         candidates = state["candidates"]
         warnings = list(state["warnings"])
         intent = state["intent"]
-        if intent["budget_minor"] is not None and candidates:
-            progress("prices", "正在按所选地区核验候选报价", {})
-            if intent["country"] != "US":
-                warnings.append("当前未接入中国区人民币报价；以下仅为主题候选，预算条件尚未核验。")
-                for row in candidates:
-                    row["budget_status"] = "unverified"
-            else:
-                prices = asyncio.run(_prices_for(candidates, intent["country"]))
-                remaining = []
-                for row, response in zip(candidates, prices, strict=True):
-                    eligible = [
-                        o
-                        for o in response.get("offers", [])
-                        if o.get("eligible_for_best")
-                        and o.get("activation_status") == "verified"
-                        and o.get("currency") == "USD"
-                        and o.get("country") == "US"
-                    ]
-                    if (
-                        eligible
-                        and min(o["price_minor"] for o in eligible) > intent["budget_minor"]
-                    ):
-                        continue
-                    row["budget_status"] = "verified" if eligible else "unverified"
-                    remaining.append(row)
-                candidates = remaining
-                if any(row.get("budget_status") == "unverified" for row in candidates):
-                    warnings.append(
-                        "部分候选的版本或激活资格尚未核验，不能认定满足预算；请打开报价面板检查观测价格与条件。"
-                    )
-        return {"candidates": candidates, "warnings": warnings}
+        country = intent["country"]
+        amount = intent["budget_minor"]
+        if amount is None or not candidates or intent.get("budget_currency_conflict"):
+            return {"candidates": candidates, "warnings": warnings}
+        if (
+            country != state["request"]["country"]
+            or country not in PRICE_MARKETS
+            or intent["currency"] != PRICE_MARKETS[country][0]
+        ):
+            warnings.append("预算地区与币种不匹配，已跳过报价查询。")
+        elif country == "CN" and not settings.steam_cn_prices_enabled:
+            warnings.append("当前未启用中国区人民币报价，预算尚未核验。")
+        else:
+            progress("prices", "正在按所选地区查询候选报价", {})
+            prices = asyncio.run(_prices_for(candidates, country))
+            remaining = []
+            for row, raw in zip(candidates, prices, strict=True):
+                offers = _budget_offers(row["game"], raw, country)
+                eligible = [o.price_minor for o in offers if o.eligible_for_best]
+                if eligible and min(eligible) > amount:
+                    continue
+                result = {**row, "budget_status": "verified" if eligible else "unverified"}
+                if country == "CN" and offers:
+                    result["budget_observation"] = _cn_observation(offers[0], amount)
+                remaining.append(result)
+            if any(row["budget_status"] == "unverified" for row in remaining):
+                warnings.append(
+                    "部分候选缺少报价或版本、激活资格尚未核验，无法确认符合预算。请在报价面板核对。"
+                )
+            return {"candidates": remaining, "warnings": warnings}
+        return {
+            "candidates": [{**row, "budget_status": "unverified"} for row in candidates],
+            "warnings": warnings,
+        }
 
     def explain(state: WorkflowState):
         results = []
@@ -525,7 +593,9 @@ def build_graph(
                 tradeoffs.append("中文支持尚未核验。")
             if game["coop"] == "unknown":
                 tradeoffs.append("联机/合作能力尚未核验。")
-            if row.get("budget_status") == "unverified":
+            if row.get("budget_observation"):
+                tradeoffs.insert(0, row["budget_observation"])
+            elif row.get("budget_status") == "unverified":
                 tradeoffs.append("预算尚未核验：此项仅为主题候选，不是已确认预算内商品。")
             if state["intent"].get("budget_currency_conflict"):
                 tradeoffs.append("预算尚未核验：输入币种与所选地区冲突，需先修改条件。")

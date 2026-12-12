@@ -23,10 +23,10 @@ Do not modify another ownership area without sending a message.
 ## Public API
 Base /api/v1. Errors {"detail": string | structured validation errors}. Monetary amounts are integer minor units; currency always explicit.
 - GET /health => {"status":"ok","version":"0.1.0","catalog_count":N}
-- GET /api/v1/capabilities => object with catalog_mode ("curated_starter" or "igdb"), agent_mode ("rules" or "llm"), pricing_provider ("cheapshark"), pricing_currency ("USD"), supported_price_countries:["US"], limitations:string[].
+- GET /api/v1/capabilities => object with catalog_mode ("curated_starter" or "igdb"), agent_mode ("rules" or "llm"), pricing_provider ("cheapshark"), pricing_currency ("USD"), supported_price_countries:string[], pricing_regions (see P4.3), limitations:string[].
 - GET /api/v1/games?q=&theme=&limit=24&offset=0 => {"items":Game[],"total":int}
 - GET /api/v1/games/{id} => Game
-- GET /api/v1/games/{id}/offers?country=US => OfferResponse (CN returns supported:false with a truthful message, not converted USD)
+- GET /api/v1/games/{id}/offers?country=US => OfferResponse (US default, CN native CNY when enabled, see P4.3)
 - POST /api/v1/runs body {"query":str,"country":"US"|"CN","budget_minor":int|null,"exclude_owned":bool=true}; optional auth, Idempotency-Key required (UUID-like string).
   response 202 {"id":str,"status":str,"access_token":str|null}
   Anonymous run access uses server-issued opaque token via X-Run-Token header (also for streaming via fetch). No auth token in URL.
@@ -53,13 +53,15 @@ Game {
  metadata_status:"curated"|"provider", estimated_hours:number|null
 }
 Offer {
- id:string, store:string, price_minor:int, regular_price_minor:int, currency:"USD",
+ id:string, store:string, price_minor:int, regular_price_minor:int, currency:"USD"|"CNY",
  url:string, country:string, fetched_at:string, source_updated_at:string|null,
  edition:string, activation_status:"unknown"|"verified"|"unsupported",
- eligible_for_best:bool, provider:"cheapshark"
+ eligible_for_best:bool, provider:"cheapshark"|"steam_store",
+ edition_scope:"listing"|"app"|"package", package_id:int|null
 }
 OfferResponse {
- game_id:string, supported:bool, country:string, currency:string|null,
+ game_id:string, steam_app_id:int, provider:"cheapshark"|"steam_store",
+ supported:bool, country:"US"|"CN", currency:"USD"|"CNY"|null,
  offers:Offer[], best_offer_id:string|null, fetched_at:string|null,
  status:"ok"|"partial"|"unsupported"|"unavailable", notices:string[]
 }
@@ -419,3 +421,23 @@ No public HTTP contract changes or new database migration are required.
 - In the single-host overlay, replace client-supplied forwarding headers,
   authenticate gateway attribution at Web and API and count each client IP
   separately. Local API uses the direct peer. No change to public probe access.
+
+## v0.9 P4.3 regional observations
+
+- `pricing_regions` maps US and CN to {currency,provider,enabled}. The legacy
+  pricing_provider and pricing_currency describe the US default. The top-level
+  supported_price_countries contains enabled regions. Nested price_alerts remains
+  US-only. Configuration never guarantees upstream availability.
+- Bind provider responses to the requested catalog Steam AppID and region.
+  US/USD uses CheapShark listings. Enabled CN/CNY uses a single Steam Store
+  appdetails request with cc=cn per lookup. Disabled CN returns unsupported
+  with null currency. Missing or invalid native amounts never become a free
+  listing, a converted price or a quote from another market.
+- Steam prices are observations at fetched_at. source_updated_at is unknown.
+  Use app scope unless there is evidence of one matching base package. Only
+  package scope includes a package_id. Neither scope proves activation rights,
+  account eligibility or coverage on the separate 蒸汽平台. Always keep CN
+  activation unknown, eligibility false and best_offer_id null.
+- User-triggered CN budget checks are bounded, can be incomplete and cannot
+  filter candidates by an unverified price. No background queries, notification
+  side effects or new alert consent. Keep tests and evaluation offline.

@@ -279,7 +279,8 @@ def test_resume_after_filter_rechecks_budget(settings, catalog, monkeypatch):
     first = build_graph(config, lambda *_: None).invoke(state)
     state.update(first)
     state["intent"]["budget_minor"] = 1000
-    state["intent"]["country"] = "US"
+    state["intent"].update(country="US", currency="USD")
+    state["request"].update(country="US", budget_minor=1000)
     calls = []
 
     async def unavailable(candidates, country):

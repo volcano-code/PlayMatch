@@ -19,6 +19,7 @@ os.environ.update(
     PLAYMATCH_ENV="local",
     PLAYMATCH_PROXY_SECRET="",
     ACCOUNT_EMAIL_ENABLED="true",
+    STEAM_CN_PRICES_ENABLED="true",
     SMTP_PORT="465",
     SMTP_SECURITY="ssl",
     ACCOUNT_CODE_SECRET=secrets.token_hex(32),
@@ -32,6 +33,7 @@ from fastapi import HTTPException, Request  # noqa: E402
 from playmatch.config import Settings  # noqa: E402
 from playmatch.main import create_app  # noqa: E402
 from playmatch.providers.cheapshark import CheapSharkClient  # noqa: E402
+from playmatch.providers.steam_prices import SteamPriceClient  # noqa: E402
 
 _mailbox = {}
 
@@ -56,17 +58,7 @@ def read_synthetic_code(body: dict[str, str], request: Request):
 
 async def fixture_offers(self, steam_app_id: int, country: str = "US"):
     now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
-    if country != "US":
-        return {
-            "supported": False,
-            "country": country,
-            "currency": None,
-            "offers": [],
-            "best_offer_id": None,
-            "fetched_at": None,
-            "status": "unsupported",
-            "notices": ["国区价格暂未接入；浏览器测试不会请求真实价格源。"],
-        }
+    assert country == "US"
     return {
         "supported": True,
         "country": "US",
@@ -95,4 +87,38 @@ async def fixture_offers(self, steam_app_id: int, country: str = "US"):
     }
 
 
+async def fixture_cn_offers(self, steam_app_id: int, country: str = "CN"):
+    assert country == "CN"
+    now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    return {
+        "supported": True,
+        "country": "CN",
+        "currency": "CNY",
+        "status": "partial",
+        "best_offer_id": None,
+        "fetched_at": now,
+        "notices": ["合成报价，仅供端到端测试，不是真实优惠。"],
+        "offers": [
+            {
+                "id": f"e2e-synthetic-cn-{steam_app_id}",
+                "store": "Steam",
+                "price_minor": 2688,
+                "regular_price_minor": 3888,
+                "currency": "CNY",
+                "country": "CN",
+                "fetched_at": now,
+                "source_updated_at": None,
+                "url": f"https://store.steampowered.com/app/{steam_app_id}/?cc=cn",
+                "edition": "合成测试游戏",
+                "edition_scope": "app",
+                "package_id": None,
+                "activation_status": "unknown",
+                "eligible_for_best": False,
+                "provider": "steam_store",
+            }
+        ],
+    }
+
+
 CheapSharkClient.get_offers = fixture_offers
+SteamPriceClient.get_offers = fixture_cn_offers

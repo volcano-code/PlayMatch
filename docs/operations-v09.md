@@ -1,4 +1,4 @@
-# PlayMatch v0.9 P4.2 单机 HTTPS 部署
+# PlayMatch v0.9 P4.3 单机 HTTPS 部署
 
 **从 P4.1 升级时请先备份并准备代理密钥。** 沿用旧版 Compose 命令备份旧库，随后在私有环境文件中增加 `PLAYMATCH_PROXY_SECRET`，再用新版本执行预检。迁移 0013 会保留用户和已登录会话，所有旧邮箱初始为未验证。
 
@@ -13,7 +13,7 @@ uv sync --frozen --extra dev
 uv run --frozen python scripts/smoke_production.py --disposable
 ```
 
-脚本生成随机项目名、一次性证书和合成账号，在 `127.0.0.1` 随机端口用临时信任链验证 HTTPS。它检查错误 Host、跨站写入、Secure 会话和内部端点隔离。两台合成客户端经 HTTPS 验证额度隔离，使用不支持的 CN 报价路径避免外部请求。暂停 worker 32 秒后提交任务，确认服务未就绪且一条任务排队。收到 SSE 进度才解除暂停，随后检查完成事件、结果和恢复就绪。最后将备份恢复到新库，停掉临时应用，切换并复查心跳、会话、结果和事件。
+脚本生成随机项目名、一次性证书和合成账号，在 `127.0.0.1` 随机端口用临时信任链验证 HTTPS。它检查错误 Host、跨站写入、Secure 会话和内部端点隔离。两台合成客户端经 HTTPS 验证额度隔离，演练先禁用中国区查价并验证配置，再请求 CN 报价路径，避免外部请求。暂停 worker 32 秒后提交任务，确认服务未就绪且一条任务排队。收到 SSE 进度才解除暂停，随后检查完成事件、结果和恢复就绪。最后将备份恢复到新库，停掉临时应用，切换并复查心跳、会话、结果和事件。
 
 退出时清理该临时项目的容器、数据卷、网络和本地构建镜像。如果进程被强制中止，先核实临时项目归属再处理残留资源。**请勿将演练的清理参数用于保留数据的项目。**
 
@@ -32,7 +32,10 @@ POSTGRES_PASSWORD=
 PLAYMATCH_DB_NAME=playmatch
 PLAYMATCH_PROXY_SECRET=
 ACCOUNT_EMAIL_ENABLED=false
+STEAM_CN_PRICES_ENABLED=false
 ```
+
+[中国区报价](regional-prices-v09.md)默认开启。上面的生产示例先将它关闭。核对来源适用范围和目标网络后可设为 `true`，重新创建 API 与 worker。
 
 [客户端限流](client-limits-v09.md)要求网关、Web 和 API 同步轮换代理密钥。不要输出 `nginx -T` 的渲染结果。账户邮件默认关闭。启用前按[账户邮件配置](account-mail-v09.md)另行准备 SMTP 凭据和验证码密钥，完成验收。
 
