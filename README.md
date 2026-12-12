@@ -253,6 +253,7 @@ flowchart TD
 - [v0.9 多数据源验收记录](docs/validation-v09-multi-source.md)
 - [v0.9 P1.3 资料质量观测](docs/metadata-quality-v09.md)
 - [v0.9 P1.4 多来源资料审核](docs/metadata-review-v09.md)
+- [v0.9 P1.4 验收记录](docs/validation-v09-p1-4.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 

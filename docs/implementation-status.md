@@ -7,6 +7,7 @@
 - 新增 [操作员 CLI](metadata-review-v09.md)，支持合成 HTTP 采集、无数据库写入的预览、精确摘要与 key 确认、原子写入和回执重放。
 - 迁移 0010 隔离审核回执和数据库标识，增加 AppID 及来源反查索引。保留人工资料保护与租约隔离，按观测时间计算到期日。
 - 范围为 Steam Store 主资料和可选 RAWG 补充。公开接口保持兼容，默认 48 款，真实资料覆盖尚未验收。
+- [源码 2646d3e 验收记录](validation-v09-p1-4.md)已核对分支和 [草稿 PR #20](https://github.com/volcano-code/PlayMatch/pull/20) 的 CI。Python 539 项、前端单元 27 项、浏览器 27 项通过。PostgreSQL 审核专项复跑其中 30 项，容器检查通过。尚未合入 main。
 
 ## 已有基线 v0.9 P1.3 资料来源质量观测（2026-12-11）
 
