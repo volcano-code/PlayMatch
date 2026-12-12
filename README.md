@@ -1,6 +1,6 @@
 # PlayMatch
 
-> **v0.9 P2 支持在推荐结果上补充条件**，每次推荐最多四轮。证据重排和登录后的偏好排序可单独开启。检索默认使用 BM25，默认目录仍为 48 款。见[推荐实验与操作步骤](docs/recommendation-p2.md)。
+> **v0.9 P3 已冻结新题集并完成八组离线测量。** 双人盲评表可离线使用，目前尚无真人评分结论。见[评审流程与复现命令](docs/evaluation-p3.md)。默认仍使用 BM25 和 48 款目录，支持[四轮追问与可选排序](docs/recommendation-p2.md)。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -258,17 +258,18 @@ flowchart TD
 - [v0.9 P1.5 验收记录](docs/validation-v09-p1-5.md)
 - [v0.9 P2 推荐实验、四轮追问与索引升级](docs/recommendation-p2.md)
 - [v0.9 P2 验收记录](docs/validation-v09-p2.md)
+- [v0.9 P3 离线测量与双人盲评](docs/evaluation-p3.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
 ## 开发路线
 
-v0.9 已完成多来源资料小样本和推荐引擎实验，下一阶段为独立评测。
+v0.9 已完成多来源资料小样本和推荐引擎实验，正在进行独立评测。
 
 1. **P0 工程基线对齐**：修复文档、运行模式、环境配置和验收说明之间的漂移。
 2. **P1 真实数据验收**：Steam Store 小样本已验收。RAWG 精确链接补充另需密钥和使用许可；IGDB 仅作为可选 provider。
 3. **P2 推荐引擎升级**：已在原开发集上对照 BM25、向量融合与证据重排，并测试多轮条件继承和偏好排序。尚无独立质量提升证据。
-4. **P3 独立评测**：建立独立查询与人工标注集，报告检索/排序质量、硬约束违规、延迟与成本。
+4. **P3 独立评测**已覆盖新查询划分、硬约束违规、延迟与用量。收齐两份人工评分后可计算全目录 Recall、MRR 和 nDCG。
 5. **P4 产品化**：完善地区价格覆盖、监控、备份恢复、账号找回与生产部署。
 
 不把计划、合成测试、开发挑战集或未配置的供应商能力写成已交付成果。

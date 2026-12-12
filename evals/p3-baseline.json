@@ -1,0 +1,819 @@
+{
+  "schema_version": 1,
+  "freeze_sha256": "9d03a2fcb4ac384c74be1573dfd457b58979f3dd2fb0a9ad17a1e479742f0e96",
+  "catalog_sha256": "20a335f6081514026fe56608b59dc993e94d5fae31f62d1431116c819fef6eec",
+  "catalog_size": 48,
+  "discovery_origin": "agent_without_repository_or_rankings",
+  "review_status": "awaiting_two_complete_human_reviews",
+  "human_relevance": null,
+  "arms": {
+    "full_bm25": {
+      "rankings_sha256": "a3af09dc9178d9749c7e3f1a1d14d4ae08118849e6f44c4e45f161af6770bc65",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "full_bm25_rerank": {
+      "rankings_sha256": "94d2c705e787b61282d0c6f92f1d01e963868deedf71a9829429b6b87d71f33a",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "bounded_bm25": {
+      "rankings_sha256": "c602760a1615188c5347de01227099161caf0126fb10f4f3ece1fb0573752295",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "bounded_bm25_rerank": {
+      "rankings_sha256": "dc5f2e9e207327b991b1fba3009b815c30cbffe6d52b90572f02ddaa456ad54d",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "full_indexed_hybrid": {
+      "rankings_sha256": "a3af09dc9178d9749c7e3f1a1d14d4ae08118849e6f44c4e45f161af6770bc65",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "full_indexed_hybrid_rerank": {
+      "rankings_sha256": "94d2c705e787b61282d0c6f92f1d01e963868deedf71a9829429b6b87d71f33a",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "bounded_indexed_hybrid": {
+      "rankings_sha256": "c602760a1615188c5347de01227099161caf0126fb10f4f3ece1fb0573752295",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    },
+    "bounded_indexed_hybrid_rerank": {
+      "rankings_sha256": "dc5f2e9e207327b991b1fba3009b815c30cbffe6d52b90572f02ddaa456ad54d",
+      "discovery_coverage": {
+        "calibration": {
+          "queries": 2,
+          "empty": 0,
+          "returned": 7
+        },
+        "holdout": {
+          "queries": 12,
+          "empty": 4,
+          "returned": 17
+        }
+      },
+      "constraints": {
+        "query_count": 10,
+        "violated_queries": 0,
+        "violation_rate": 0.0,
+        "returned": 26,
+        "violating_results": 0,
+        "result_violation_rate": 0.0,
+        "empty_despite_eligible": [],
+        "cases": {
+          "c-01": {
+            "eligible": 32,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-02": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-03": {
+            "eligible": 1,
+            "returned": 1,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-04": {
+            "eligible": 16,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-05": {
+            "eligible": 14,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-06": {
+            "eligible": 29,
+            "returned": 5,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-07": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-08": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-09": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          },
+          "c-10": {
+            "eligible": 0,
+            "returned": 0,
+            "violating_results": 0,
+            "failure_counts": {}
+          }
+        },
+        "binary_eligibility_only": {
+          "case_count": 10,
+          "positive_case_count": 6,
+          "nonzero_gain_case_count": 6,
+          "empty_result_count": 4,
+          "recall_at_1": 0.21036022167487686,
+          "mrr_at_1": 1.0,
+          "ndcg_at_1": 1.0,
+          "recall_at_3": 0.2977473316912972,
+          "mrr_at_3": 1.0,
+          "ndcg_at_3": 1.0,
+          "recall_at_5": 0.3851344417077176,
+          "mrr_at_5": 1.0,
+          "ndcg_at_5": 1.0
+        }
+      }
+    }
+  }
+}

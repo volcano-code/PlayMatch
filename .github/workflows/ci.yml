@@ -58,6 +58,10 @@ jobs:
           cmp /tmp/catalog-v06-results.json evals/catalog-v06-results.json
       - name: Check four offline P2 BM25 arms without downloading model weights
         run: uv run python scripts/evaluate_p2.py --output /tmp/recommendation-p2.json --check-against evals/recommendation-p2.json
+      - name: Verify P3 frozen offline arms and prepare ungraded review forms
+        run: |
+          uv run python scripts/evaluate_p3.py run --check --directory /tmp/playmatch-p3
+          uv run python scripts/evaluate_p3.py prepare --directory /tmp/playmatch-forms
       - name: Verify atomic catalog imports on PostgreSQL
         env:
           CATALOG_TEST_DATABASE_URL: postgresql+psycopg://playmatch:ci-only-password@127.0.0.1:5432/playmatch_test
@@ -138,6 +142,10 @@ jobs:
           path: |
             /tmp/python-results.xml
             /tmp/recommendation-p2.json
+            /tmp/playmatch-p3/report.json
+            /tmp/playmatch-p3/measurements.json
+            /tmp/playmatch-forms/review-A.html
+            /tmp/playmatch-forms/review-B.html
             /tmp/steam-postgres.xml
             /tmp/steam-scale.json
             /tmp/metadata-postgres.xml

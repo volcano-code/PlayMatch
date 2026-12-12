@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "freeze_sha256": "9d03a2fcb4ac384c74be1573dfd457b58979f3dd2fb0a9ad17a1e479742f0e96",
+  "baseline_sha256": "4f8543f6147d583696bd6c7c2c9e1a25c21d68d445618f19cb5d856b1f8f1f6b",
+  "case_count": 24,
+  "repeats": 3,
+  "warmups": 1,
+  "clock": "perf_counter_ns",
+  "percentile": "nearest_rank",
+  "timing_scope": "catalog_context + build_graph + invoke",
+  "network": "blocked",
+  "api_cost_usd": 0,
+  "cpu_cost_usd": null,
+  "electricity_cost_usd": null,
+  "model": {
+    "load_ms": 146.434392,
+    "name": "Xenova/bge-small-zh-v1.5",
+    "revision": "75c43b069aac4d136ba6bc1122f995fedcfd2781",
+    "model_sha256": "15b717c382bcb518ba457b93ea6850ede7f4f1cd8937454aa06972366cd19bcc",
+    "tokenizer_sha256": "48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+    "min_score": 0.65
+  },
+  "index": {
+    "build_ms": 251.895488,
+    "dimensions": 512,
+    "document_count": 48,
+    "document_embeddings": 48,
+    "document_characters": 3912
+  },
+  "arms": {
+    "full_bm25": {
+      "candidate_limit": 256,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 7.673886,
+        "p50": 7.429577,
+        "p95": 9.928629,
+        "max": 10.660219
+      }
+    },
+    "full_bm25_rerank": {
+      "candidate_limit": 256,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 8.955095,
+        "p50": 8.123204,
+        "p95": 13.550613,
+        "max": 16.764365
+      }
+    },
+    "bounded_bm25": {
+      "candidate_limit": 32,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 6.454201,
+        "p50": 6.481746,
+        "p95": 7.637787,
+        "max": 8.518094
+      }
+    },
+    "bounded_bm25_rerank": {
+      "candidate_limit": 32,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 0,
+        "query_payload_characters": 0,
+        "query_characters": 0
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 7.921361,
+        "p50": 7.627047,
+        "p95": 10.099749,
+        "max": 10.48603
+      }
+    },
+    "full_indexed_hybrid": {
+      "candidate_limit": 256,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 24,
+        "query_payload_characters": 655,
+        "query_characters": 1111
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 72,
+        "query_payload_characters": 1965,
+        "query_characters": 3333
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 32.022176,
+        "p50": 29.943627,
+        "p95": 36.218881,
+        "max": 130.858479
+      }
+    },
+    "full_indexed_hybrid_rerank": {
+      "candidate_limit": 256,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 24,
+        "query_payload_characters": 655,
+        "query_characters": 1111
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 72,
+        "query_payload_characters": 1965,
+        "query_characters": 3333
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 30.300151,
+        "p50": 29.242779,
+        "p95": 36.873335,
+        "max": 45.283925
+      }
+    },
+    "bounded_indexed_hybrid": {
+      "candidate_limit": 32,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 20,
+        "query_payload_characters": 572,
+        "query_characters": 952
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 60,
+        "query_payload_characters": 1716,
+        "query_characters": 2856
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 25.071675,
+        "p50": 27.02072,
+        "p95": 33.316095,
+        "max": 36.471283
+      }
+    },
+    "bounded_indexed_hybrid_rerank": {
+      "candidate_limit": 32,
+      "warmup": {
+        "workflow_calls": 24,
+        "query_embeddings": 20,
+        "query_payload_characters": 572,
+        "query_characters": 952
+      },
+      "measured": {
+        "workflow_calls": 72,
+        "query_embeddings": 60,
+        "query_payload_characters": 1716,
+        "query_characters": 2856
+      },
+      "samples": 72,
+      "latency_ms": {
+        "mean": 24.631935,
+        "p50": 26.673671,
+        "p95": 33.638362,
+        "max": 35.404746
+      }
+    }
+  }
+}

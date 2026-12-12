@@ -99,4 +99,4 @@ uv run --frozen --extra dev --with onnxruntime==1.32.0 \
 
 [本地编码器](../scripts/p2_local_encoder.py)先核对两个文件的 SHA-256，再用单线程 ONNX CPU 逐条编码，按 [BAAI 检索说明](https://huggingface.co/BAAI/bge-small-zh-v1.5)为查询添加中文检索前缀，文档不加。输入截断到 512 个 token，取首个 token 的隐藏向量并作 L2 归一化。每条推理前后检查超时，无法中途打断单条计算。其他硬件或运行时若导致排名变化，应保留输出比对。
 
-[开发集报告](../evals/recommendation-p2.json)仅用于回归。48 款游戏配 32 个候选可触发截断路径，无法模拟数千款真实游戏的相关性分布。四轮交互及偏好隔离另有端到端和合成测试。P3 需要独立查询和人工判断。
+[开发集报告](../evals/recommendation-p2.json)仅用于回归。48 款游戏配 32 个候选可触发截断路径，无法模拟数千款真实游戏的相关性分布。四轮交互及偏好隔离另有端到端和合成测试。[P3 已冻结新题集并提供双人盲评工具](evaluation-p3.md)，尚待人工判断。

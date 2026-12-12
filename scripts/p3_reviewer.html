@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Nn29EKzwVO+gVCbUfLn/1J3YdEZIi/PIWAsO7i9vqac='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayMatch 游戏相关性盲评</title>
+  <style>
+    :root {
+      --ink: #192644;
+      --muted: #53627d;
+      --line: #dce2ed;
+      --blue: #304ecd;
+      --mint: #92ebd0;
+      --paper: #f1f4fa;
+      font: 15px/1.6 "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      font-variant-numeric: tabular-nums;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    * { box-sizing: border-box; }
+    body, p, h1, h2, h3 { margin: 0; }
+    [hidden] { display: none !important; }
+    button, select, input { font: inherit; color: inherit; }
+    button, select {
+      min-height: 38px;
+      cursor: pointer;
+      background: white;
+      border: 1px solid #c7d1e2;
+      padding: 5px 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      font-size: 14px;
+      touch-action: manipulation;
+    }
+    button:enabled:hover, select:hover { border-color: var(--blue); color: var(--blue); background: #eef1ff; }
+    button:disabled { cursor: not-allowed; color: #6b7589; background: #edf0f5; border-color: var(--line); }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+      outline: 3px solid #bc5b07;
+      outline-offset: 3px;
+    }
+    .wrap { width: min(1160px, 94%); margin-inline: auto; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .spread { justify-content: space-between; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .primary { background: var(--blue); color: white; border-color: var(--blue); }
+    .primary:enabled:hover { color: white; background: #223ca9; }
+    header { color: white; background: var(--ink); }
+    header .wrap { min-height: 80px; }
+    .brand { font: 700 21px/1 "Segoe UI", Arial, sans-serif; }
+    h1 { font-size: 16px; font-weight: 500; padding-left: 16px; margin-left: 6px; border-left: 1px solid #5c6782; }
+    #slot { color: var(--mint); font-weight: 600; }
+    .meter { display: grid; gap: 6px; width: min(274px, 32%); font-size: 14px; }
+    progress { width: 100%; height: 6px; accent-color: var(--mint); border: 0; border-radius: 10px; overflow: hidden; }
+    progress::-webkit-progress-bar { background: #4a5777; }
+    progress::-webkit-progress-value { background: var(--mint); }
+    .drafts { padding: 15px 0; }
+    .drafts strong { color: var(--ink); font-weight: 600; }
+    .drafts .row { flex-shrink: 0; }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 353px;
+      background: white;
+      border-radius: 15px;
+      border: 1px solid var(--line);
+    }
+    article { padding: 27px 34px 22px; min-width: 0; }
+    .question { min-height: 110px; }
+    #task { background-color: #eef1ff; border-color: transparent; color: #263dac; }
+    #query { margin-top: 13px; font-size: 23px; line-height: 1.5; overflow-wrap: anywhere; }
+    .game-nav { padding-top: 17px; margin-top: 16px; border-top: 1px solid var(--line); }
+    .game-nav button { min-width: 44px; }
+    .game-nav .row { gap: 6px; }
+    .game-nav strong { font-size: 14px; }
+    #skip { margin-left: auto; }
+    .game { min-height: 185px; padding-top: 17px; overflow-wrap: anywhere; }
+    h3 { font-size: 23px; line-height: 1.4; }
+    #original { font-weight: 500; color: var(--muted); margin-left: 8px; font-size: 15px; }
+    #features { margin: 9px 0; color: #354e87; font-size: 14px; }
+    #description { line-height: 1.85; max-width: 43em; white-space: pre-line; }
+    #undo { border: none; padding-inline: 6px; background: transparent; }
+    #undo:enabled { color: var(--blue); }
+    .scale { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-block: 8px; }
+    .scale button { min-height: 66px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 5px; }
+    kbd { font: 700 17px/28px "Segoe UI", sans-serif; width: 29px; color: var(--blue); background: #eef1ff; border-radius: 5px; }
+    .scale button[aria-pressed="true"] { background: var(--blue); color: white; border-color: var(--blue); }
+    summary { cursor: pointer; color: var(--blue); font-size: 14px; padding-block: 5px; }
+    summary strong { margin-right: 10px; }
+    summary:hover strong { text-decoration: underline; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 4px 0 10px; padding: 12px; background: var(--paper); border-radius: 7px; font-size: 14px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    #message { min-height: 23px; margin-top: 8px; color: #106754; font-size: 14px; }
+    #message.error, #id-error { color: #aa2738; }
+    aside { border-left: 1px solid var(--line); padding: 28px 24px 24px; min-width: 0; }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 6px;
+      margin: 15px 0 12px;
+    }
+    #board button { padding: 0; font-size: 13px; font-weight: 500; min-height: 33px; border-radius: 6px; }
+    #board .rated { background: #d6f6ec; border-color: #a7dfcc; color: #095842; }
+    #board button[aria-current="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+    #board button:enabled:hover { box-shadow: inset 0 0 0 1px var(--blue); }
+    .legend { gap: 16px; }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; border: 1px solid #b4bfd3; }
+    .legend .active::before { background: var(--ink); border-color: var(--ink); }
+    .legend .rated::before { background: #d6f6ec; border-color: #8ecfbc; }
+    .identity { border-top: 1px solid var(--line); margin-top: 19px; padding-top: 17px; }
+    #reviewer { width: 100%; padding: 8px 10px; margin-block: 8px 4px; border-radius: 6px; border: 1px solid #b9c5da; }
+    #reviewer[aria-invalid="true"] { border-color: #aa2738; }
+    .attest { font-size: 14px; align-items: start; margin: 14px 0; }
+    #attested { width: 18px; height: 18px; flex-shrink: 0; margin: 3px 0 0; accent-color: var(--blue); }
+    #final { min-height: 43px; width: 100%; }
+    footer { padding: 15px 0 24px; }
+    dialog { border-radius: 12px; border: 0; padding: 24px; color: var(--ink); width: min(420px, 90%); }
+    dialog::backdrop { background: #131f4099; }
+    dialog h2 { font-size: 19px; }
+    dialog p { margin: 12px 0 22px; }
+    @media (max-width: 990px) {
+      main { grid-template-columns: minmax(0, 1fr) 318px; }
+      article, aside { padding: 20px; }
+      #board { gap: 4px; }
+      .scale button { flex-direction: column; gap: 4px; padding-block: 8px; }
+      .game { min-height: 202px; }
+    }
+    @media (max-width: 810px) {
+      .wrap { width: min(670px, 94%); }
+      main { display: block; }
+      aside { border-top: 1px solid var(--line); border-left: 0; }
+      #board { gap: 7px; }
+      #board button { min-height: 39px; }
+      .question { min-height: 0; }
+      .game { min-height: 185px; }
+      .game-nav { margin-top: 18px; }
+      .drafts { flex-direction: column; align-items: stretch; padding: 10px 0; gap: 6px; }
+      .drafts .row button { flex: 1; }
+    }
+    @media (max-width: 610px) {
+      .brand { font-size: 17px; gap: 6px; }
+      .brand svg { width: 26px; height: 26px; }
+      header .wrap { flex-wrap: wrap; gap: 7px; padding-block: 10px; }
+      header .row:first-child { gap: 7px; }
+      h1 { font-size: 14px; padding-left: 9px; margin-left: 2px; }
+      #slot { font-size: 14px; }
+      .meter { width: 100%; display: flex; flex-direction: row-reverse; align-items: center; gap: 15px; font-size: 13px; }
+      .meter .row { white-space: nowrap; }
+      article, aside { padding: 16px; }
+      .game-nav { padding-top: 12px; gap: 6px; flex-wrap: wrap; }
+      .game-nav button { padding: 5px 9px; min-height: 42px; }
+      #query, h3 { font-size: 19px; }
+      #query { margin-top: 9px; }
+      .scale { gap: 6px; }
+      .scale button { font-size: 13px; }
+      .game { padding-top: 12px; }
+      #board { gap: 5px; }
+      #board button { min-height: 36px; }
+    }
+    @media (max-width: 375px) {
+      .wrap { width: 96%; }
+      article, aside { padding: 12px; }
+      #board { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row spread">
+      <div class="row">
+        <span class="brand row">
+          <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <path fill="#92ebd0" d="M10 6h16c4 0 6 3 7 8l2 11c1 6-4 8-8 4l-5-6h-8l-5 6c-4 4-9 2-8-4l2-11c1-5 3-8 7-8Z"/>
+            <path stroke="#192644" stroke-width="2.6" stroke-linecap="round" d="M7 15h8m-4-4v8"/>
+            <g fill="#192644"><circle cx="23" cy="17" r="1.9"/><circle cx="27" cy="13" r="1.9"/></g>
+          </svg>
+          PlayMatch
+        </span>
+        <h1>游戏相关性盲评</h1>
+        <span id="slot"></span>
+      </div>
+      <div class="meter">
+        <div class="row spread"><span>全部已评</span><strong id="total"></strong></div>
+        <progress id="progress" aria-label="总进度"></progress>
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <noscript>请使用支持 JavaScript 的浏览器打开评审表。</noscript>
+    <p id="load-error" role="alert" hidden>无法读取盲评资料，请重新打开完整的评审表。</p>
+    <div id="workspace" hidden>
+      <div class="drafts row spread">
+        <p class="muted"><strong>关闭前请导出草稿。</strong>页面不会自动保存。下次打开本表，选择“恢复草稿”继续。</p>
+        <div class="row">
+          <input id="file" type="file" accept=".json,application/json" hidden>
+          <button id="restore">恢复草稿</button>
+          <button id="draft">导出草稿</button>
+        </div>
+      </div>
+      <main>
+        <article aria-labelledby="query">
+          <div class="question">
+            <div class="row spread">
+              <select id="task" aria-label="选择题目"></select>
+              <span id="remaining" class="muted"></span>
+            </div>
+            <h2 id="query"></h2>
+          </div>
+          <div class="row game-nav">
+            <strong id="position"></strong>
+            <button id="skip" class="primary" aria-keyshortcuts="N">跳到未评</button>
+            <div class="row">
+              <button id="prev" aria-label="上一款" aria-keyshortcuts="ArrowLeft">←</button>
+              <button id="next" aria-label="下一款" aria-keyshortcuts="ArrowRight">→</button>
+            </div>
+          </div>
+          <section class="game" aria-live="polite" aria-atomic="true">
+            <h3><span id="title"></span><span id="original"></span></h3>
+            <p id="features"></p>
+            <p id="description"></p>
+          </section>
+          <div class="row spread">
+            <strong id="scale-label">与本题的相关程度</strong>
+            <button id="undo" aria-keyshortcuts="Control+Z Meta+Z">撤销上次评分</button>
+          </div>
+          <div class="scale" role="group" aria-labelledby="scale-label">
+            <button aria-keyshortcuts="0"><kbd>0</kbd>不相关</button>
+            <button aria-keyshortcuts="1"><kbd>1</kbd>弱相关</button>
+            <button aria-keyshortcuts="2"><kbd>2</kbd>相关</button>
+            <button aria-keyshortcuts="3"><kbd>3</kbd>高度相关</button>
+          </div>
+          <details>
+            <summary><strong>评分说明</strong><span class="muted">只依据卡片资料，未写明的内容不要自行补全。</span></summary>
+            <dl>
+              <dt>0 不相关</dt><dd>没有相关证据，或与需求明显冲突。</dd>
+              <dt>1 弱相关</dt><dd>仅外围主题相似，关键体验缺少证据。</dd>
+              <dt>2 相关</dt><dd>核心体验符合，少数细节尚未确认。</dd>
+              <dt>3 高度相关</dt><dd>核心体验与重要细节都有依据。</dd>
+            </dl>
+          </details>
+          <p class="muted">按 0–3 评分并自动跳到未评项，按 ← → 翻看，按 N 跳过当前游戏。</p>
+          <p id="message" role="status"></p>
+        </article>
+        <aside aria-label="进度与报告">
+          <div class="row spread"><strong>本题进度</strong><b id="count"></b></div>
+          <div id="board" role="group" aria-label="选择本题游戏"></div>
+          <div class="row legend muted"><span class="active">当前</span><span class="rated">已评</span><span>未评</span></div>
+          <div class="identity">
+            <label for="reviewer"><strong>评审代号</strong></label>
+            <input id="reviewer" type="text" autocomplete="off" placeholder="使用匿名代号" spellcheck="false" aria-describedby="id-hint id-error">
+            <p class="muted" id="id-hint">3–32 位英文字母、数字、下划线或短横线，以字母或数字开头。</p>
+            <p id="id-error" class="muted" hidden>请更正代号或清空后导出草稿。</p>
+            <label class="row attest">
+              <input type="checkbox" id="attested" disabled>
+              我确认本人独立完成了全部人工评审。
+            </label>
+            <button id="final" class="primary" disabled>下载最终报告</button>
+          </div>
+        </aside>
+      </main>
+      <footer class="muted">离线评审，评分不会上传。所有题目评完后，填写代号并确认声明，即可下载最终报告。</footer>
+    </div>
+  </div>
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-note">
+    <h2 id="confirm-title">替换当前评分？</h2>
+    <p id="confirm-note"></p>
+    <div class="row spread">
+      <button id="cancel" autofocus>取消</button>
+      <button class="primary" id="overwrite">确认替换</button>
+    </div>
+  </dialog>
+  <script id="pack" type="application/json">__PLAYMATCH_REVIEW_PACK__</script>
+  <script>
+"use strict";
+
+const byId = (id) => document.getElementById(id);
+const reviewerPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,31}$/;
+
+function validatePack(pack) {
+  if (pack.schema_version !== 1 || !/^[a-f0-9]{64}$/.test(pack.pack_id) ||
+      !["A", "B"].includes(pack.slot) || !Array.isArray(pack.tasks) || !pack.tasks.length)
+    throw Error("pack");
+
+  const ids = new Set();
+  for (const task of pack.tasks) {
+    if (typeof task.query !== "string" || !Array.isArray(task.candidates) || !task.candidates.length)
+      throw Error("task");
+    for (const game of task.candidates) {
+      if (!/^[a-f0-9]{24}$/.test(game.candidate_id) || ids.has(game.candidate_id) ||
+          ![game.title, game.title_zh, game.description].every(value => typeof value === "string") ||
+          ![game.themes, game.genres].every(list => Array.isArray(list) && list.every(t => typeof t === "string")))
+        throw Error("game");
+      ids.add(game.candidate_id);
+    }
+  }
+  return ids;
+}
+
+function readDraft(text, pack, ids) {
+  const draft = JSON.parse(text);
+  const fields = ["schema_version", "pack_id", "slot", "reviewer_id", "human_attested", "grades"];
+  if (!draft || Object.keys(draft).length !== fields.length ||
+      !fields.every(key => Object.hasOwn(draft, key)) ||
+      draft.schema_version !== 1 || draft.pack_id !== pack.pack_id || draft.slot !== pack.slot ||
+      draft.human_attested !== false || typeof draft.reviewer_id !== "string" ||
+      (draft.reviewer_id !== "" && !reviewerPattern.test(draft.reviewer_id)) ||
+      !draft.grades || typeof draft.grades !== "object" || Array.isArray(draft.grades))
+    throw Error("draft");
+
+  const grades = new Map(Object.entries(draft.grades));
+  // No valid key or value contains a colon. Count separators before accepting
+  // JSON.parse's last value for a duplicated top-level field or candidate ID.
+  if (text.split(":").length !== fields.length + grades.size + 1) throw Error("duplicate");
+  for (const [id, grade] of grades) {
+    if (!ids.has(id) || !Number.isInteger(grade) || grade < 0 || grade > 3) throw Error("grade");
+  }
+  return { reviewer: draft.reviewer_id, grades };
+}
+
+function start(pack) {
+  const ids = validatePack(pack);
+  const tasks = pack.tasks;
+  const rows = tasks.flatMap((task, question) =>
+    task.candidates.map((game, position) => ({ question, position, game })));
+  const reviewer = byId("reviewer");
+  const attested = byId("attested");
+  const select = byId("task");
+  const board = byId("board");
+  const dialog = byId("confirm");
+  const scale = document.querySelectorAll(".scale button");
+  const edits = [];
+  let grades = new Map();
+  let cursor = 0;
+  let dirty = false;
+  let pending = null;
+
+  byId("slot").textContent = pack.slot + " 卷";
+  byId("progress").max = rows.length;
+  for (let i = 0; i < tasks.length; i++) select.add(new Option("", i));
+
+  function message(text, error = false) {
+    byId("message").classList.toggle("error", error);
+    byId("message").textContent = text;
+  }
+
+  function updateDownloads() {
+    const valid = reviewerPattern.test(reviewer.value);
+    const invalid = !valid && reviewer.value !== "";
+    byId("id-error").hidden = !invalid;
+    reviewer.setAttribute("aria-invalid", String(invalid));
+    byId("draft").disabled = invalid;
+    attested.disabled = grades.size !== rows.length || !valid;
+    byId("final").disabled = attested.disabled || !attested.checked;
+  }
+
+  function changed() {
+    dirty = true;
+    attested.checked = false;
+    updateDownloads();
+  }
+
+  function navigate(index) {
+    const focusBoard = board.contains(document.activeElement);
+    cursor = index;
+    const { question, position, game } = rows[cursor];
+    const task = tasks[question];
+    const grade = grades.get(game.candidate_id);
+    byId("total").textContent = grades.size + " / " + rows.length;
+    byId("progress").value = grades.size;
+    const left = rows.length - grades.size;
+    byId("remaining").textContent = left ? "还剩 " + left + " 项" : "全部评完";
+    byId("skip").disabled = left === 0;
+    byId("undo").disabled = edits.length === 0;
+    const counts = tasks.map(t => t.candidates.filter(g => grades.has(g.candidate_id)).length);
+    tasks.forEach((t, i) => {
+      select.options[i].textContent = "第 " + (i + 1) + " 题 / " + tasks.length +
+        (counts[i] === t.candidates.length ? "　已评完" : "　已评 " + counts[i] + " 款");
+    });
+    select.selectedIndex = question;
+    byId("query").textContent = task.query;
+    byId("position").textContent = "游戏 " + (position + 1) + " / " + task.candidates.length;
+    byId("title").textContent = game.title_zh || game.title;
+    byId("original").textContent = game.title_zh && game.title !== game.title_zh ? game.title : "";
+    byId("features").textContent = [...new Set([...game.themes, ...game.genres])].join("　");
+    byId("description").textContent = game.description;
+    scale.forEach((button, i) => button.setAttribute("aria-pressed", String(i === grade)));
+
+    byId("count").textContent = counts[question] + " / " + task.candidates.length;
+    board.replaceChildren();
+    task.candidates.forEach((candidate, i) => {
+      const cell = document.createElement("button");
+      const score = grades.get(candidate.candidate_id);
+      const name = candidate.title_zh || candidate.title;
+      cell.textContent = i + 1;
+      cell.title = name + (score === undefined ? "，未评" : "，已评 " + score + " 分");
+      cell.setAttribute("aria-label", "游戏 " + (i + 1) + "，" + cell.title);
+      cell.classList.toggle("rated", score !== undefined);
+      cell.setAttribute("aria-current", String(i === position));
+      cell.tabIndex = i === position ? 0 : -1;
+      cell.onclick = () => navigate(index - position + i);
+      board.append(cell);
+    });
+    if (focusBoard) board.children[position].focus({ preventScroll: true });
+    updateDownloads();
+    message(grade === undefined ? "" : "当前已评 " + grade + " 分，可直接重新评分。");
+    if (byId("task").getBoundingClientRect().top < 0)
+      byId("task").scrollIntoView({ block: "start" });
+  }
+
+  function nextUnrated(start) {
+    for (let i = 0; i < rows.length; i++) {
+      const index = (start + i) % rows.length;
+      if (!grades.has(rows[index].game.candidate_id)) return index;
+    }
+    return -1;
+  }
+
+  function score(value) {
+    const { game, question, position } = rows[cursor];
+    const before = grades.get(game.candidate_id);
+    if (before !== value) {
+      edits.push({ cursor, before });
+      grades.set(game.candidate_id, value);
+      changed();
+    }
+    const next = nextUnrated(cursor + 1);
+    navigate(next < 0 ? cursor : next);
+    const status = "第 " + (question + 1) + " 题游戏 " + (position + 1) + " 已评 " + value + " 分。";
+    message(status + (next < 0 ? "全部评完，请填写代号并确认声明。" :
+      rows[cursor].question !== question ? "已切换题目，建议导出草稿。" : ""));
+  }
+
+  byId("undo").onclick = () => {
+    const edit = edits.pop();
+    if (!edit) return;
+    const key = rows[edit.cursor].game.candidate_id;
+    if (edit.before === undefined) grades.delete(key);
+    else grades.set(key, edit.before);
+    changed();
+    navigate(edit.cursor);
+    message("已撤销上次评分。");
+  };
+  select.onchange = () => {
+    const task = select.selectedIndex;
+    const start = rows.findIndex(row => row.question === task);
+    const next = nextUnrated(start);
+    navigate(rows[next]?.question === task ? next : start);
+  };
+  byId("prev").onclick = () => navigate((cursor + rows.length - 1) % rows.length);
+  byId("next").onclick = () => navigate((cursor + 1) % rows.length);
+  byId("skip").onclick = () => {
+    const next = nextUnrated(cursor + 1);
+    if (next === cursor) message("只剩当前游戏未评。");
+    else if (next >= 0) navigate(next);
+  };
+  scale.forEach((button, i) => { button.onclick = () => score(i); });
+  document.addEventListener("keydown", event => {
+    if (dialog.open || event.isComposing || event.altKey || event.shiftKey ||
+        event.target.matches("input,textarea")) return;
+    if (event.repeat) {
+      if (event.key === "Enter" && event.target.matches(".scale button")) event.preventDefault();
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (event.target === select && !/^[0-3]$/.test(key)) return;
+    if (event.ctrlKey || event.metaKey) {
+      if (key === "z") {
+        event.preventDefault();
+        byId("undo").click();
+      }
+      return;
+    }
+    if (/^[0-3]$/.test(key)) score(Number(key));
+    else if (key === "arrowleft") byId("prev").click();
+    else if (key === "arrowright") byId("next").click();
+    else if (key === "n") byId("skip").click();
+    else return;
+    event.preventDefault();
+  });
+
+  function download(final) {
+    updateDownloads();
+    if (byId(final ? "final" : "draft").disabled) return;
+    const report = {
+      schema_version: 1, pack_id: pack.pack_id, slot: pack.slot,
+      reviewer_id: reviewer.value, human_attested: final, grades: Object.fromEntries(grades),
+    };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "PlayMatch-" + pack.slot + (final ? "-report.json" : "-draft.json");
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    dirty = false;
+    message((final ? "已请求下载最终报告。" : "已请求下载草稿。") + "请确认文件已保存。");
+  }
+
+  function restore() {
+    if (!pending) return;
+    grades = pending.grades;
+    reviewer.value = pending.reviewer;
+    attested.checked = false;
+    edits.length = 0;
+    dirty = false;
+    pending = null;
+    const index = nextUnrated(0);
+    navigate(index === -1 ? 0 : index);
+    message("已恢复草稿，共 " + grades.size + " 项评分。");
+  }
+
+  byId("file").onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      if (file.size > 65536) throw Error("size");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      pending = readDraft(text, pack, ids);
+    } catch {
+      message("无法恢复。请选择本卷导出的有效草稿，当前评分未变。", true);
+      return;
+    }
+    if (grades.size || reviewer.value) {
+      byId("confirm-note").textContent = "恢复的草稿含 " + pending.grades.size +
+        " 项评分，将替换当前 " + grades.size + " 项评分和评审代号。此操作无法撤销。";
+      dialog.showModal();
+    } else restore();
+  };
+  byId("cancel").onclick = () => { pending = null; dialog.close(); };
+  byId("overwrite").onclick = () => {
+    restore();
+    dialog.close();
+  };
+  dialog.oncancel = () => { pending = null; };
+  reviewer.oninput = changed;
+  attested.onchange = updateDownloads;
+  byId("restore").onclick = () => byId("file").click();
+  byId("draft").onclick = () => download(false);
+  byId("final").onclick = () => download(true);
+  window.addEventListener("beforeunload", event => {
+    if (dirty) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  });
+  byId("workspace").hidden = false;
+  navigate(0);
+}
+
+try {
+  start(JSON.parse(byId("pack").textContent));
+} catch {
+  byId("workspace").hidden = true;
+  byId("load-error").hidden = false;
+}
+  </script>
+</body>
+</html>

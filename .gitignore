@@ -36,3 +36,7 @@ build/
 .state/
 *.log
 .DS_Store
+
+# Personal reviewer exports (including browser-numbered duplicates)
+PlayMatch-[AB]-draft*.json
+PlayMatch-[AB]-report*.json
