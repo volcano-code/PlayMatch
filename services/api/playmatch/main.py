@@ -440,7 +440,8 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             result = await provider.get_offers(game["steam_app_id"], country)
         return OfferResponse.model_validate({"game_id": game_id, **result})
 
-    validation_response = {422: {"model": AccountMessage}}
+    # Python 3.12 and 3.13 use different phrases for HTTP 422.
+    validation_response = {422: {"model": AccountMessage, "description": "Unprocessable Content"}}
     code_responses = {
         **validation_response,
         429: {"model": AccountMessage},

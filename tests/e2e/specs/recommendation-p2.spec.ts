@@ -84,7 +84,10 @@ test('personalization reflects account feedback and is cleared on logout', async
   await auth.getByRole('button', { name: '注册', exact: true }).click();
   await auth.getByLabel('邮箱', { exact: true }).fill('p2-' + randomUUID() + '@example.test');
   await auth.getByLabel('密码', { exact: true }).fill('PlayMatch-e2e-only-582!');
+  const registration = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/v1/auth/register'));
   await auth.getByRole('button', { name: '创建账户', exact: true }).click();
+  expect((await registration).status()).toBe(201);
+  await expect(page.getByRole('button', { name: '退出登录' })).toBeVisible();
   const toggle = page.getByLabel('偏好排序', { exact: true });
   await expect(toggle).not.toBeChecked();
   await toggle.check();

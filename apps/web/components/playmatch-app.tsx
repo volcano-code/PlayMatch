@@ -84,6 +84,7 @@ export function PlayMatchApp() {
   const [progress, setProgress] = useState<string[]>([]);
   const [runError, setRunError] = useState("");
   const [authOpen, setAuthOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [drawer, setDrawer] = useState<{ game: Game; country: Country } | null>(null);
   const [compareGames, setCompareGames] = useState<Game[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -97,9 +98,9 @@ export function PlayMatchApp() {
   });
   const me = useQuery({
     queryKey: ["me"],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       try {
-        return await api<User>("/auth/me");
+        return await api<User>("/auth/me", { signal });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) return null;
         throw error;
@@ -263,8 +264,11 @@ export function PlayMatchApp() {
     }
   }
   async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try {
       await api("/auth/logout", { method: "POST" });
+      await client.cancelQueries({ queryKey: ["me"] });
       abortRef.current?.abort();
       setRun(null);
       setProgress([]);
@@ -293,6 +297,8 @@ export function PlayMatchApp() {
         text: error instanceof Error ? error.message : "暂时无法退出，请重试。",
         error: true,
       });
+    } finally {
+      setLoggingOut(false);
     }
   }
   async function recommend(event: FormEvent) {
@@ -485,6 +491,7 @@ export function PlayMatchApp() {
         <div className="header-inner">
           <button
             className="brand"
+            disabled={loggingOut}
             onClick={() => {
               setView("discover");
               window.scrollTo({ top: 0, behavior: "smooth" });
@@ -501,6 +508,7 @@ export function PlayMatchApp() {
           </button>
           <nav aria-label="主导航">
             <button
+              disabled={loggingOut}
               className={view === "discover" ? "nav-item active" : "nav-item"}
               onClick={() => setView("discover")}
             >
@@ -508,6 +516,7 @@ export function PlayMatchApp() {
               发现游戏
             </button>
             <button
+              disabled={loggingOut}
               className={view === "saved" ? "nav-item active" : "nav-item"}
               onClick={() => setView("saved")}
             >
@@ -515,6 +524,7 @@ export function PlayMatchApp() {
               我的收藏{savedIds.size > 0 && <span className="nav-count">{savedIds.size}</span>}
             </button>
             <button
+              disabled={loggingOut}
               className={view === "notifications" ? "nav-item active" : "nav-item"}
               onClick={() => setView("notifications")}
             >
@@ -526,6 +536,7 @@ export function PlayMatchApp() {
               <>
                 <button
                   className="account-email"
+                  disabled={loggingOut}
                   onClick={() => setAuthOpen(true)}
                   title={me.data.email}
                   aria-label={me.data.email_verified ? "邮箱已验证" : "验证邮箱"}
@@ -537,8 +548,13 @@ export function PlayMatchApp() {
                     <span>{me.data.email_verified ? "邮箱已验证" : "验证邮箱"}</span>
                   </span>
                 </button>
-                <button className="icon-button" onClick={logout} aria-label="退出登录">
-                  <LogOut size={17} />
+                <button
+                  className="icon-button"
+                  onClick={logout}
+                  disabled={loggingOut}
+                  aria-label={loggingOut ? "正在退出" : "退出登录"}
+                >
+                  {loggingOut ? <LoaderCircle className="spin" size={17} /> : <LogOut size={17} />}
                 </button>
               </>
             ) : (
@@ -553,7 +569,7 @@ export function PlayMatchApp() {
         </div>
       </header>
 
-      <main id="main" className="main-container">
+      <main id="main" className="main-container" inert={loggingOut}>
         {view === "discover" ? (
           <>
             <section className="hero" aria-labelledby="hero-title">
