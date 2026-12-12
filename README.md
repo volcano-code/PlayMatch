@@ -255,6 +255,7 @@ flowchart TD
 - [v0.9 P1.4 多来源资料审核](docs/metadata-review-v09.md)
 - [v0.9 P1.4 验收记录](docs/validation-v09-p1-4.md)
 - [v0.9 P1.5 Steam Store 小样本](docs/metadata-sample-v09.md)
+- [v0.9 P1.5 验收记录](docs/validation-v09-p1-5.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 

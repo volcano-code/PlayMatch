@@ -7,6 +7,7 @@
 - [实测与复现](metadata-sample-v09.md)覆盖 5 个真实 AppID。单次多 ID 完整详情请求返回 HTTP 400，改为逐 ID 限速请求，按认领数量和补充配置预留额度。审核包 v2 记录逐次响应摘要，保留 v1 兼容。
 - 两轮各接受 5 条。隔离 SQLite 初次新增 3 款，刷新更新这 3 款，每轮保留 2 款人工资料。未改默认 48 款或运行库，未执行官方目录同步、RAWG 或 IGDB 真实查询。
 - 仅样本库通过商店 featured 列表确认额外身份，清单与审批目标绑定。没有新增迁移或公开契约变动。
+- [源码 2defaab 验收记录](validation-v09-p1-5.md)已核对分支和[草稿 PR #21](https://github.com/volcano-code/PlayMatch/pull/21) 的 CI。Python 651 项、前端单元 27 项、浏览器 27 项通过。PostgreSQL 复跑其中 47 项，容器检查通过。尚未合入 main。
 
 ## 已有基线 v0.9 P1.4 多来源资料审核（2026-12-12）
 
