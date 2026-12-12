@@ -22,8 +22,10 @@ with httpx.Client(verify=ssl.create_default_context(cadata=ca), trust_env=False)
 
 
 def check_client_limits(compose, client, origin, chain):
-    # CN is deliberately unsupported. This exercises a real read-only endpoint
-    # and its per-IP quota without requesting third-party prices.
+    # Refuse to run the quota drill against an enabled price provider.
+    regions = client.get("/api/v1/capabilities").raise_for_status().json()["pricing_regions"]
+    if regions["CN"]["enabled"] is not False:
+        raise RuntimeError("Disable Steam CN prices before the offline quota drill")
     games = client.get("/api/v1/games?limit=1").raise_for_status().json()
     path = f"/api/v1/games/{games['items'][0]['id']}/offers?country=CN"
     for index in range(1, 32):

@@ -157,6 +157,7 @@ def probe(model_python: str) -> dict:
             base = f"http://127.0.0.1:{info['port']}"
             settings = Settings(
                 _env_file=None,
+                steam_cn_prices_enabled=False,
                 retrieval_mode="indexed_hybrid",
                 embedding_base_url=base + "/v1",
                 embedding_model=MODEL_ALIAS,

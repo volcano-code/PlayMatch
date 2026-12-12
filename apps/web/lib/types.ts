@@ -24,26 +24,32 @@ export interface Game {
   metadata_status: "curated" | "provider";
   estimated_hours: number | null;
 }
+export type PriceProvider = "cheapshark" | "steam_store";
+export type Currency = "USD" | "CNY";
 export interface Offer {
   id: string;
   store: string;
   price_minor: number;
   regular_price_minor: number;
-  currency: "USD";
+  currency: Currency;
   url: string;
-  country: string;
+  country: Country;
   fetched_at: string;
   source_updated_at: string | null;
   edition: string;
+  edition_scope: "listing" | "app" | "package";
+  package_id: number | null;
   activation_status: "unknown" | "verified" | "unsupported";
   eligible_for_best: boolean;
-  provider: "cheapshark";
+  provider: PriceProvider;
 }
 export interface OfferResponse {
   game_id: string;
+  steam_app_id: number;
+  provider: PriceProvider;
   supported: boolean;
-  country: string;
-  currency: string | null;
+  country: Country;
+  currency: Currency | null;
   offers: Offer[];
   best_offer_id: string | null;
   fetched_at: string | null;
@@ -128,7 +134,11 @@ export interface Capabilities {
   agent_mode: "rules" | "llm";
   pricing_provider: string;
   pricing_currency: string;
-  supported_price_countries: string[];
+  supported_price_countries: Country[];
+  pricing_regions: Record<
+    Country,
+    { provider: PriceProvider; currency: Currency; enabled: boolean }
+  >;
   limitations: string[];
 }
 export interface WatchItem {

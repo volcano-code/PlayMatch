@@ -71,7 +71,8 @@ export function PlayMatchApp() {
   const [view, setView] = useState<"discover" | "saved" | "notifications">("discover");
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState<Country>("US");
-  const [budget, setBudget] = useState("");
+  const [budgets, setBudgets] = useState<Record<Country, string>>({ US: "", CN: "" });
+  const budget = budgets[country];
   const [excludeOwned, setExcludeOwned] = useState(true);
   const [rerank, setRerank] = useState(false);
   const [personalize, setPersonalize] = useState(false);
@@ -90,6 +91,7 @@ export function PlayMatchApp() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const restoreCountryFor = useRef<string | null>(null);
   const searchRef = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   const capabilities = useQuery({
@@ -136,6 +138,7 @@ export function PlayMatchApp() {
   const games = catalog.data?.items || [];
   const savedIds = new Set(watchlist.data?.items.map((item) => item.game.id) || []);
   const mode = capabilities.data?.agent_mode;
+  const cnPricing = capabilities.data?.pricing_regions?.CN?.enabled;
   const owner = me.data?.id ?? null;
   const turn = run ? followUpTurn(run, activeRun, owner) : null;
   const priorUser = useRef<string | null | undefined>(undefined);
@@ -161,6 +164,8 @@ export function PlayMatchApp() {
     if (priorUser.current !== undefined && priorUser.current !== id) {
       setAuthOpen(false);
       setActiveRun(null);
+      restoreCountryFor.current = null;
+      setBudgets({ US: "", CN: "" });
       try {
         sessionStorage.removeItem(RUN_REFERENCE_KEY);
       } catch {
@@ -216,7 +221,10 @@ export function PlayMatchApp() {
     });
     await client.invalidateQueries({ queryKey: ["watchlist"] });
     setToast({
-      text: "已保存收藏。查价提醒需单独确认；修改目标价会关闭旧提醒，不会自动发送邮件。",
+      text:
+        selectedCountry === "CN"
+          ? "已保存中国大陆收藏。人民币目标价仅供记录，暂不支持查价提醒。"
+          : "已保存收藏。查价提醒需单独确认，修改目标价会关闭旧提醒，不会自动发送邮件。",
     });
   }
   async function toggleSave(game: Game) {
@@ -275,6 +283,7 @@ export function PlayMatchApp() {
       setRunError("");
       setBusy(false);
       setQuery("");
+      setBudgets({ US: "", CN: "" });
       setRerank(false);
       setPersonalize(false);
       setDrawer(null);
@@ -326,6 +335,7 @@ export function PlayMatchApp() {
   }
 
   async function startRun(input: RunInput, headers: Record<string, string> = {}) {
+    restoreCountryFor.current = null;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -378,6 +388,19 @@ export function PlayMatchApp() {
       if (abortRef.current === controller) setBusy(false);
     }
   }
+  function showRun(latest: Run) {
+    // A queued task may only reveal its region in the stream or a later poll.
+    const savedCountry = latest.intent?.country;
+    if (
+      restoreCountryFor.current === latest.id &&
+      (savedCountry === "CN" || savedCountry === "US")
+    ) {
+      restoreCountryFor.current = null;
+      setCountry(savedCountry);
+    }
+    setRun(latest);
+  }
+
   async function observeRun(created: RunReference, controller: AbortController) {
     try {
       await streamRun(
@@ -395,7 +418,7 @@ export function PlayMatchApp() {
             setProgress((old) =>
               old.at(-1) === data.message ? old : [...old.slice(-3), data.message as string],
             );
-          if (event.event === "result" && data.run) setRun(data.run as Run);
+          if (event.event === "result" && data.run) showRun(data.run as Run);
           if (event.event === "error" && typeof data.message === "string")
             setProgress((old) => [...old.slice(-3), data.message as string]);
         },
@@ -411,7 +434,7 @@ export function PlayMatchApp() {
         signal: controller.signal,
       });
       if (controller.signal.aborted || abortRef.current !== controller) return;
-      setRun(latest);
+      showRun(latest);
       if (terminalRun(latest.status)) {
         if (latest.status === "failed") setRunError("这次推荐未能完成，请调整条件后重试。");
         break;
@@ -426,6 +449,7 @@ export function PlayMatchApp() {
 
   async function resumeRun() {
     if (!activeRun || busy) return;
+    restoreCountryFor.current = activeRun.id;
     const controller = new AbortController();
     abortRef.current?.abort();
     abortRef.current = controller;
@@ -438,7 +462,7 @@ export function PlayMatchApp() {
         signal: controller.signal,
       });
       if (controller.signal.aborted || abortRef.current !== controller) return;
-      setRun(latest);
+      showRun(latest);
       if (!terminalRun(latest.status)) await observeRun(activeRun, controller);
       else if (latest.status === "failed") setRunError("这次推荐未能完成，请查看失败原因。");
     } catch (error) {
@@ -461,7 +485,7 @@ export function PlayMatchApp() {
       });
       if (priorUser.current !== reference.owner || abortRef.current !== observingController) return;
       abortRef.current?.abort();
-      setRun(latest);
+      showRun(latest);
       setBusy(false);
       setRunError("");
       setProgress([]);
@@ -676,10 +700,13 @@ export function PlayMatchApp() {
                       <select
                         aria-label="购买地区"
                         value={country}
-                        onChange={(e) => setCountry(e.target.value as Country)}
+                        onChange={(e) => {
+                          restoreCountryFor.current = null;
+                          setCountry(e.target.value as Country);
+                        }}
                       >
                         <option value="US">美国 · USD 报价</option>
-                        <option value="CN">中国大陆 · CNY（仅推荐）</option>
+                        <option value="CN">中国大陆 · CNY{cnPricing ? " 报价" : ""}</option>
                       </select>
                     </label>
                     <label className="budget-control">
@@ -689,7 +716,7 @@ export function PlayMatchApp() {
                         aria-label="预算上限"
                         inputMode="decimal"
                         value={budget}
-                        onChange={(e) => setBudget(e.target.value)}
+                        onChange={(e) => setBudgets({ ...budgets, [country]: e.target.value })}
                         placeholder="不限"
                         maxLength={10}
                       />
@@ -732,8 +759,12 @@ export function PlayMatchApp() {
                 <ShieldCheck size={14} />
                 <p>
                   {country === "CN"
-                    ? "国区价格暂未接入；推荐可用，预算内价格无法核验。"
-                    : "报价仅覆盖美国地区，以实际商店、版本与查询时间为准。"}
+                    ? cnPricing === undefined
+                      ? "中国大陆报价服务状态待确认。"
+                      : cnPricing
+                        ? "人民币报价来自 Steam 商店，购买前请核对版本和地区激活限制。"
+                        : "中国大陆报价未启用，仍可推荐游戏、保存人民币目标价。"
+                    : "美元报价来自 CheapShark，购买前请核对版本和地区激活限制。"}
                   {mode === "rules" ? " 当前未连接生成模型，使用规则与目录检索。" : ""}
                 </p>
               </div>
@@ -943,7 +974,11 @@ export function PlayMatchApp() {
                   <GameCard
                     key={game.id}
                     game={game}
-                    recommendation={recommendations.find((item) => item.game.id === game.id)}
+                    recommendation={
+                      run?.intent?.country === country
+                        ? recommendations.find((item) => item.game.id === game.id)
+                        : undefined
+                    }
                     saved={savedIds.has(game.id)}
                     selected={compareGames.some((item) => item.id === game.id)}
                     liked={feedback[game.id]?.includes("like") || false}
@@ -1122,7 +1157,7 @@ export function PlayMatchApp() {
           <span>
             起始版本 ·{" "}
             {mode === "llm" ? "模型辅助推荐" : mode === "rules" ? "规则推荐" : "服务状态待确认"} ·
-            USD 价格来源 CheapShark
+            USD 价格来源 CheapShark{cnPricing && " · CNY 价格来源 Steam 商店"}
           </span>
         </footer>
       </main>
@@ -1183,7 +1218,11 @@ export function PlayMatchApp() {
         key={drawer?.game.id || "closed"}
         game={drawer?.game || null}
         country={drawer?.country || country}
-        recommendation={recommendations.find((item) => item.game.id === drawer?.game.id)}
+        recommendation={
+          drawer && run?.intent?.country === drawer.country
+            ? recommendations.find((item) => item.game.id === drawer.game.id)
+            : undefined
+        }
         onClose={() => setDrawer(null)}
         onSave={(game, target) => saveWatch(game, target, drawer?.country || country)}
       />

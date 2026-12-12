@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     embedding_timeout_seconds: float = Field(default=8, ge=0.1, le=20, allow_inf_nan=False)
     semantic_min_score: float = Field(default=0.65, ge=0, le=1, allow_inf_nan=False)
 
+    steam_cn_prices_enabled: bool = True
     steam_web_api_key: SecretStr = SecretStr("")
     steam_sync_enabled: bool = False
     steam_sync_interval_seconds: int = Field(default=600, ge=300, le=86400)

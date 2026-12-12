@@ -1,5 +1,6 @@
 import re
-from typing import Literal
+from datetime import datetime
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -58,27 +59,70 @@ class GameList(BaseModel):
     total: int
 
 
+PriceCountry = Literal["US", "CN"]
+PriceCurrency = Literal["USD", "CNY"]
+PriceProvider = Literal["cheapshark", "steam_store"]
+PRICE_MARKETS = {"US": ("USD", "cheapshark"), "CN": ("CNY", "steam_store")}
+
+
+class PriceRegion(BaseModel):
+    currency: PriceCurrency
+    provider: PriceProvider
+    enabled: bool
+
+
 class Offer(BaseModel):
-    id: str
-    store: str
-    price_minor: int = Field(ge=0)
-    regular_price_minor: int = Field(ge=0)
-    currency: Literal["USD"]
+    model_config = ConfigDict(strict=True)
+
+    id: str = Field(min_length=1)
+    store: str = Field(min_length=1)
+    price_minor: int = Field(ge=0, le=100_000_000)
+    regular_price_minor: int = Field(ge=0, le=100_000_000)
+    currency: PriceCurrency
     url: str
-    country: str
+    country: PriceCountry
     fetched_at: str
     source_updated_at: str | None = None
-    edition: str
+    edition: str = Field(min_length=1)
+    edition_scope: Literal["listing", "app", "package"] = "listing"
+    package_id: int | None = Field(default=None, gt=0)
     activation_status: Literal["unknown", "verified", "unsupported"]
     eligible_for_best: bool
-    provider: Literal["cheapshark"]
+    provider: PriceProvider
+
+    @model_validator(mode="after")
+    def validate_offer(self) -> Self:
+        if PRICE_MARKETS[self.country] != (self.currency, self.provider):
+            raise ValueError("Inconsistent price market")
+        if self.price_minor > self.regular_price_minor:
+            raise ValueError("Price exceeds regular price")
+        if (self.edition_scope == "package") != (self.package_id is not None):
+            raise ValueError("Inconsistent package evidence")
+        if (self.country == "US") != (self.edition_scope == "listing"):
+            raise ValueError("Inconsistent listing scope")
+        if self.eligible_for_best and self.activation_status != "verified":
+            raise ValueError("Unverified offer cannot qualify")
+        if self.country == "CN" and (
+            self.store != "Steam"
+            or self.activation_status != "unknown"
+            or self.source_updated_at is not None
+            or self.regular_price_minor == 0
+        ):
+            raise ValueError("Unsupported Steam evidence")
+        if datetime.fromisoformat(self.fetched_at).tzinfo is None:
+            raise ValueError("Observation must include a timezone")
+        return self
 
 
 class OfferResponse(BaseModel):
+    model_config = ConfigDict(strict=True)
+
     game_id: str
+    steam_app_id: int = Field(gt=0)
+    provider: PriceProvider
     supported: bool
-    country: str
-    currency: str | None
+    country: PriceCountry
+    currency: PriceCurrency | None
     offers: list[Offer]
     best_offer_id: str | None
     fetched_at: str | None
@@ -96,6 +140,50 @@ class OfferResponse(BaseModel):
         "no_qualifying_offers",
         "save_failed",
     ] = "not_requested"
+
+    @model_validator(mode="after")
+    def validate_market(self) -> Self:
+        currency, provider = PRICE_MARKETS[self.country]
+        if self.provider != provider or self.currency != (currency if self.supported else None):
+            raise ValueError("Unexpected price source or currency")
+        if self.supported == (self.status == "unsupported"):
+            raise ValueError("Inconsistent region support")
+        if self.offers and (self.status not in {"ok", "partial"} or not self.fetched_at):
+            raise ValueError("Invalid observation status")
+        if any(o.country != self.country for o in self.offers):
+            raise ValueError("Mixed price markets")
+        if self.best_offer_id is not None and not any(
+            o.eligible_for_best and o.id == self.best_offer_id for o in self.offers
+        ):
+            raise ValueError("No eligible matching offer")
+        if self.country == "CN" and self.offers:
+            offer = self.offers[0]
+            if (
+                len(self.offers) != 1
+                or self.status != "partial"
+                or offer.fetched_at != self.fetched_at
+                or offer.url != f"https://store.steampowered.com/app/{self.steam_app_id}/?cc=cn"
+            ):
+                raise ValueError("Invalid regional observation")
+        return self
+
+    @classmethod
+    def from_provider(cls, *, raw: dict, game_id: str, steam_app_id: int, country: str) -> Self:
+        """Bind the normalized response to the request, including empty results."""
+        if country not in PRICE_MARKETS or not isinstance(raw, dict):
+            raise ValueError("Invalid price query or response")
+        identity = {
+            "game_id": game_id,
+            "steam_app_id": steam_app_id,
+            "provider": PRICE_MARKETS[country][1],
+        }
+        if raw.get("country") != country or any(
+            key in raw and raw[key] != value for key, value in identity.items()
+        ):
+            raise ValueError("Price response belongs to another request")
+        if "alert_evaluation" in raw:
+            raise ValueError("Providers cannot evaluate alerts")
+        return cls.model_validate({**identity, **raw})
 
 
 class Recommendation(BaseModel):
@@ -199,6 +287,8 @@ class Capabilities(BaseModel):
     # Preserve all existing capability sections on the wire.
     model_config = ConfigDict(extra="allow")
     account_email: Literal["disabled", "configured"]
+    pricing_regions: dict[PriceCountry, PriceRegion]
+    supported_price_countries: list[PriceCountry]
 
 
 class AccountMessage(BaseModel):

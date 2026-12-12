@@ -41,7 +41,7 @@ test('unknown hard constraints produce an explicit empty result', async ({ page 
   await expect(page.getByText(/无法核验是否符合不含恐怖内容/)).toBeVisible();
 });
 
-test('comparison stays limited to three games and preserves unsupported region state', async ({ page }) => {
+test('comparison stays limited to three games and shows native CNY observations with unknown activation', async ({ page }) => {
   await openCatalog(page);
   await page.getByLabel('购买地区').selectOption('CN');
   const cards = page.getByTestId('game-card');
@@ -54,7 +54,11 @@ test('comparison stays limited to three games and preserves unsupported region s
   const comparison = page.getByRole('dialog', { name: '好游戏之间，也可以慢慢选' });
   await expect(comparison).toBeVisible();
   await expect(comparison.locator('article')).toHaveCount(3);
-  await expect(comparison.getByText('国区价格暂未接入', { exact: true })).toHaveCount(3);
+  await expect(comparison.getByText(/CNY\s*26\.88/)).toHaveCount(3);
+  await expect(comparison.getByText('激活地区待核验')).toHaveCount(3);
+  await expect(comparison.getByRole('link', { name: 'Steam 商店' })).toHaveCount(3);
+  await expect(comparison.locator('time')).toHaveCount(3);
+  await expect(comparison).not.toContainText('最低');
   await page.keyboard.press('Escape');
   await expect(comparison).not.toBeVisible();
 });
@@ -63,6 +67,9 @@ test('registration, session, target-price persistence, logout and login work thr
   const email = `e2e-${randomUUID()}@example.test`;
   const password = 'PlayMatch-e2e-only-582!';
   await openCatalog(page);
+  await page.getByLabel('预算上限').fill('9');
+  await page.getByLabel('购买地区').selectOption('CN');
+  await page.getByLabel('预算上限').fill('99');
   await page.getByRole('button', { name: '登录 / 注册' }).click();
   const auth = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: '账户操作' }) });
   await auth.getByRole('button', { name: '注册', exact: true }).click();
@@ -73,11 +80,15 @@ test('registration, session, target-price persistence, logout and login work thr
   const session = (await context.cookies()).find(cookie => cookie.name === 'playmatch_session');
   expect(session?.httpOnly).toBeTruthy();
   expect(session?.sameSite).toBe('Lax');
+  await expect(page.getByLabel('预算上限')).toHaveValue('');
+  await page.getByLabel('购买地区').selectOption('US');
+  await expect(page.getByLabel('预算上限')).toHaveValue('');
 
   await page.getByLabel('购买地区').selectOption('CN');
   await page.getByTestId('game-card').first().getByRole('button', { name: /^查看 .* 详情与报价$/ }).click();
   const drawer = page.getByRole('dialog', { name: '游戏详情与报价' });
-  await expect(drawer.getByRole('heading', { name: '暂未接入国区价格' })).toBeVisible();
+  await expect(drawer.getByText(/CNY\s*26\.88/)).toBeVisible();
+  await expect(drawer).toContainText('人民币目标价仅供记录，暂不支持查价提醒。');
   await drawer.getByLabel('目标价格').fill('19.99');
   const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/watchlist') && response.request().method() === 'POST');
   await drawer.getByRole('button', { name: '保存目标价' }).click();
@@ -87,6 +98,7 @@ test('registration, session, target-price persistence, logout and login work thr
   expect(item.country).toBe('CN');
   expect(item.monitoring_status).toBe('not_enabled');
   await drawer.getByRole('button', { name: '关闭弹窗' }).click();
+  await expect(page.getByText(/^已保存中国大陆收藏/)).toBeVisible();
   await page.getByRole('button', { name: /^我的收藏/ }).click();
   await expect(page.getByText(/目标价.*19\.99/)).toBeVisible();
   await expect(page.getByText('已收藏 · 监控未启用', { exact: true })).toBeVisible();
@@ -136,7 +148,9 @@ test('mobile layout fits the viewport and keyboard can dismiss details', async (
   await page.getByTestId('game-card').first().getByRole('button', { name: /^查看 .* 详情与报价$/ }).click();
   const drawer = page.getByRole('dialog', { name: '游戏详情与报价' });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('heading', { name: '暂未接入国区价格' })).toBeVisible();
+  await expect(drawer.getByText(/CNY\s*26\.88/)).toBeVisible();
+  await expect(drawer).toContainText('应用页报价，具体版本待核验');
+  expect(await drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBeTruthy();
   await page.keyboard.press('Escape');
   await expect(drawer).not.toBeVisible();
 });

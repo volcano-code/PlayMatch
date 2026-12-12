@@ -1,8 +1,10 @@
 "use client";
 import { useQueries } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
-import type { Country, Game, OfferResponse } from "@/lib/types";
-import { api, formatMoney, safeExternalUrl } from "@/lib/api";
+import type { Country, Game } from "@/lib/types";
+import { safeExternalUrl } from "@/lib/api";
+import { offersQuery, offerUrl } from "@/lib/regional-offers";
+import { OfferQuote } from "./offer-quote";
 import { Modal } from "./modal";
 import { GameArtwork } from "./game-card";
 
@@ -18,14 +20,7 @@ export function CompareDialog({
   onClose: () => void;
 }) {
   const offers = useQueries({
-    queries: games.map((game) => ({
-      queryKey: ["offers", game.id, country],
-      queryFn: () =>
-        api<OfferResponse>(`/games/${encodeURIComponent(game.id)}/offers?country=${country}`),
-      enabled: open,
-      retry: false,
-      staleTime: 60_000,
-    })),
+    queries: games.map((game) => ({ ...offersQuery(game, country), enabled: open })),
   });
   const chinese = { verified: "中文已核验", unsupported: "不支持中文", unknown: "中文待核验" };
   const coop = {
@@ -37,17 +32,18 @@ export function CompareDialog({
   return (
     <Modal open={open} onClose={onClose} title="好游戏之间，也可以慢慢选" wide>
       <p className="muted compare-intro">
-        把适合你的地方并排来看。资料未确认的项目会保留为待核验。
+        观测报价仅供参考，请在商店核对版本、激活地区与结算金额。
       </p>
       <div
         className="compare-grid"
         style={{ gridTemplateColumns: `repeat(${games.length}, minmax(220px, 1fr))` }}
       >
         {games.map((game, index) => {
-          const response = offers[index].data;
-          const eligible = response?.offers
-            .filter((offer) => offer.eligible_for_best)
-            .sort((a, b) => a.price_minor - b.price_minor);
+          const result = offers[index];
+          const response = result.isError ? undefined : result.data;
+          // Show a single observation without selecting a "best" listing among unverified alternatives.
+          const quote = response?.offers.length === 1 ? response.offers[0] : null;
+          const hasSteamLink = country === "CN" && quote && offerUrl(quote, game.steam_app_id);
           return (
             <article className="compare-column" key={game.id}>
               <GameArtwork game={game} />
@@ -85,23 +81,25 @@ export function CompareDialog({
                   </dd>
                 </div>
                 <div>
-                  <dt>{country === "US" ? "美国报价 · USD" : "中国大陆报价"}</dt>
+                  <dt>{country === "US" ? "美国观测报价 · USD" : "中国大陆观测报价 · CNY"}</dt>
                   <dd>
-                    {country === "CN"
-                      ? "国区价格暂未接入"
-                      : offers[index].isPending
-                        ? "正在查询…"
-                        : offers[index].isError
-                          ? "报价暂不可用"
-                          : eligible?.[0]
-                            ? formatMoney(eligible[0].price_minor, eligible[0].currency)
-                            : response?.offers.length
-                              ? "有观测报价，适用性待核验"
-                              : "暂无有效报价"}
+                    {result.isPending ? (
+                      "正在查询…"
+                    ) : !response || response.status === "unavailable" ? (
+                      "报价暂不可用"
+                    ) : !response.supported ? (
+                      "当前地区报价未启用"
+                    ) : quote ? (
+                      <OfferQuote offer={quote} appId={game.steam_app_id} />
+                    ) : response.offers.length ? (
+                      `${response.offers.length} 条商店报价，请在详情核对版本与激活地区`
+                    ) : (
+                      "暂无有效报价"
+                    )}
                   </dd>
                 </div>
               </dl>
-              {safeExternalUrl(game.store_url) && (
+              {!hasSteamLink && safeExternalUrl(game.store_url) && (
                 <a
                   className="button button-secondary full"
                   href={safeExternalUrl(game.store_url)}

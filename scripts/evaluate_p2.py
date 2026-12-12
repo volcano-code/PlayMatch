@@ -113,6 +113,7 @@ def evaluate(db, raw, catalog, encoder=None):
         mode = "indexed_hybrid" if use_model else "bm25"
         settings = Settings(
             _env_file=None,
+            steam_cn_prices_enabled=False,
             llm_api_key="",
             llm_model="",
             retrieval_mode=mode,

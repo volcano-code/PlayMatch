@@ -1,17 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUpRight,
-  Bookmark,
-  CircleAlert,
-  Clock3,
-  ExternalLink,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
-import type { Country, Game, OfferResponse, Recommendation } from "@/lib/types";
-import { api, formatMoney, moneyToMinor, readableTime, safeExternalUrl } from "@/lib/api";
+import { Bookmark, CircleAlert, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import type { Country, Game, Recommendation } from "@/lib/types";
+import { moneyToMinor, readableTime, safeExternalUrl } from "@/lib/api";
+import { offersQuery, offerUrl } from "@/lib/regional-offers";
+import { OfferQuote } from "./offer-quote";
 import { Modal } from "./modal";
 import { GameArtwork } from "./game-card";
 
@@ -31,14 +25,7 @@ export function OfferDrawer({
   const [target, setTarget] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const offers = useQuery({
-    queryKey: ["offers", game?.id, country],
-    enabled: Boolean(game),
-    queryFn: () =>
-      api<OfferResponse>(`/games/${encodeURIComponent(game!.id)}/offers?country=${country}`),
-    retry: false,
-    staleTime: 60_000,
-  });
+  const offers = useQuery({ ...offersQuery(game, country), enabled: Boolean(game) });
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!game) return;
@@ -53,7 +40,9 @@ export function OfferDrawer({
       setSaving(false);
     }
   }
-  const data = offers.data;
+  const data = offers.isError ? undefined : offers.data;
+  const hasSteamLink =
+    game && country === "CN" && data?.offers.some((offer) => offerUrl(offer, game.steam_app_id));
   return (
     <Modal open={Boolean(game)} onClose={onClose} title="游戏详情与报价" drawer>
       {game && (
@@ -122,74 +111,38 @@ export function OfferDrawer({
             )}
             {data && (
               <>
-                {data.notices.map((notice, i) => (
-                  <div className="notice" key={i}>
+                {data.notices.length > 0 && (
+                  <div className="notice">
                     <CircleAlert size={16} />
-                    <p>{notice}</p>
-                  </div>
-                ))}
-                {!data.supported && (
-                  <div className="empty-price">
-                    <span className="country-symbol">CN</span>
-                    <h4>暂未接入国区价格</h4>
-                    <p>
-                      可以继续发现与收藏游戏。美元报价不会折算成国区售价；请前往商店核对实际购买地区与金额。
-                    </p>
+                    <div>
+                      {data.notices.map((notice, i) => (
+                        <p key={i}>{notice}</p>
+                      ))}
+                    </div>
                   </div>
                 )}
-                {data.supported && data.offers.length === 0 && (
+                {!data.supported ? (
                   <div className="empty-price">
-                    <h4>暂未获得有效报价</h4>
-                    <p>没有找到价格不代表游戏未出售。你可以稍后重试，或查看官方商店。</p>
+                    <h4>当前地区报价未启用</h4>
+                    <p>仍可发现与收藏游戏，保存目标价。请在商店核对实际金额。</p>
                   </div>
-                )}
-                <div className="offer-list">
-                  {data.offers.map((offer) => (
-                    <article className="offer-row" key={offer.id}>
-                      <div className="offer-store">
-                        <div>
-                          <strong>{offer.store}</strong>
-                          {data.best_offer_id === offer.id && offer.eligible_for_best && (
-                            <span className="tag tag-quiet-mint">已核验报价中最低</span>
-                          )}
-                        </div>
-                        <span>{offer.edition || "版本待核验"}</span>
-                        <small>
-                          {offer.activation_status === "verified"
-                            ? "激活地区已核验"
-                            : "激活地区待核验"}{" "}
-                          · {offer.country}
-                        </small>
-                      </div>
-                      <div className="offer-price">
-                        <strong>{formatMoney(offer.price_minor, offer.currency)}</strong>
-                        {offer.regular_price_minor > offer.price_minor && (
-                          <del>{formatMoney(offer.regular_price_minor, offer.currency)}</del>
-                        )}
-                        {safeExternalUrl(offer.url) && (
-                          <a
-                            className="offer-link"
-                            href={safeExternalUrl(offer.url)}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                          >
-                            查看商店 <ArrowUpRight size={14} />
-                          </a>
-                        )}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-                {data.fetched_at && (
-                  <p className="fine-print">
-                    <Clock3 size={13} />
-                    本系统查询于 {readableTime(data.fetched_at)}
-                    。税费、版本和最终结算金额以商店为准。
-                  </p>
+                ) : data.offers.length === 0 ? (
+                  <div className="empty-price">
+                    <h4>
+                      {data.status === "unavailable" ? "报价来源暂不可用" : "暂未获得有效报价"}
+                    </h4>
+                    <p>缺少报价无法判断是否免费或在售，请稍后重试或查看商店。</p>
+                  </div>
+                ) : (
+                  <div className="offer-list">
+                    {data.offers.map((offer) => (
+                      <OfferQuote key={offer.id} offer={offer} appId={game.steam_app_id} />
+                    ))}
+                  </div>
                 )}
               </>
             )}
-            {safeExternalUrl(game.store_url) && (
+            {!hasSteamLink && safeExternalUrl(game.store_url) && (
               <a
                 className="button button-secondary full store-button"
                 href={safeExternalUrl(game.store_url)}
@@ -228,7 +181,9 @@ export function OfferDrawer({
               </p>
             )}
             <p className="fine-print">
-              保存后可在“我的收藏”中明确开启一次性站内提醒，并主动查价检查；不会自动持续监控或发送邮件。
+              {country === "CN"
+                ? "人民币目标价仅供记录，暂不支持查价提醒。"
+                : "保存后可在“我的收藏”中开启一次性站内提醒，主动查价时检查。不会自动监控或发送邮件。"}
             </p>
           </section>
           <section className="detail-section">

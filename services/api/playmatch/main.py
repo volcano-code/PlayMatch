@@ -54,6 +54,7 @@ from playmatch.notifications import (
 )
 from playmatch.operations import observe
 from playmatch.providers.cheapshark import CheapSharkClient
+from playmatch.providers.steam_prices import SteamPriceClient
 from playmatch.run_queue import RunQueue, database_now, lock_queue
 from playmatch.runs import (
     TERMINAL,
@@ -63,6 +64,7 @@ from playmatch.runs import (
     run_payload,
 )
 from playmatch.schemas import (
+    PRICE_MARKETS,
     AccountCode,
     AccountMessage,
     AlertInput,
@@ -186,6 +188,40 @@ def watch_payload(row: WatchRecord, session: Session) -> dict:
         "alert": alert_payload(row),
         "created_at": row.created_at,
     }
+
+
+async def price_response(
+    settings: Settings, game_id: str, steam_app_id: int, country: str
+) -> OfferResponse:
+    """Run one regional lookup, never substituting another region on failure."""
+    currency, source = PRICE_MARKETS[country]
+    disabled = country == "CN" and not settings.steam_cn_prices_enabled
+    if not disabled:
+        client = SteamPriceClient() if country == "CN" else CheapSharkClient()
+        async with client:
+            raw = await client.get_offers(steam_app_id, country)
+        try:
+            return OfferResponse.from_provider(
+                raw=raw, game_id=game_id, steam_app_id=steam_app_id, country=country
+            )
+        except ValueError:
+            # Discard inconsistent data, including notices and links.
+            pass
+    return OfferResponse(
+        game_id=game_id,
+        steam_app_id=steam_app_id,
+        country=country,
+        provider=source,
+        currency=None if disabled else currency,
+        supported=not disabled,
+        offers=[],
+        best_offer_id=None,
+        fetched_at=None,
+        status="unsupported" if disabled else "unavailable",
+        notices=[
+            "当前未启用中国区人民币报价。" if disabled else "报价来源数据不一致，暂时无法展示。"
+        ],
+    )
 
 
 def create_app(settings: Settings | None = None, *, catalog: list[dict] | None = None) -> FastAPI:
@@ -319,7 +355,16 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
         )
 
     @app.get("/api/v1/capabilities", response_model=Capabilities)
-    def capabilities(session: Session = Depends(get_db)):
+    def capabilities(response: Response, session: Session = Depends(get_db)):
+        response.headers["Cache-Control"] = "no-store"
+        regions = {
+            country: {
+                "currency": currency,
+                "provider": source,
+                "enabled": country == "US" or settings.steam_cn_prices_enabled,
+            }
+            for country, (currency, source) in PRICE_MARKETS.items()
+        }
         return {
             "catalog_mode": "mixed"
             if session.scalar(
@@ -360,7 +405,10 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             },
             "pricing_provider": "cheapshark",
             "pricing_currency": "USD",
-            "supported_price_countries": ["US"],
+            "pricing_regions": regions,
+            "supported_price_countries": [
+                key for key, region in regions.items() if region["enabled"]
+            ],
             "notification_monitoring": "not_enabled",
             "price_alerts": {
                 "mode": "own_query_observation",
@@ -375,7 +423,9 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             "limitations": [
                 "目录包含来源整理记录、审核导入及可选的多来源资料补全；运行状态与覆盖量分别展示。",
                 "默认 BM25；向量融合需显式配置，实际模式与降级原因见每次任务。",
-                "仅查询 CheapShark US/USD 观测报价，不提供中国区人民币价格。",
+                "美国区由 CheapShark 提供美元报价，中国区查询 Steam 商店人民币标价。"
+                if settings.steam_cn_prices_enabled
+                else "仅启用 CheapShark 美国区美元报价，当前未启用中国区人民币报价。",
                 "版本与地区激活资格未核验的报价不会标记为保证可购买的最低价。",
                 "收藏不自动开启提醒；可明确开启主动查价站内提醒，无后台抓价和价格邮件发送。",
                 "推荐任务持久入队；工作进程中断后在租约到期时接续安全阶段，外部只读调用可能重试。",
@@ -431,14 +481,15 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
     async def offers(
         game_id: str,
         request: Request,
+        response: Response,
         country: str = Query(default="US", pattern="^(US|CN)$"),
         session: Session = Depends(get_db),
     ):
-        game = game_or_404(session, game_id).payload
+        response.headers["Cache-Control"] = "no-store"
+        steam_app_id = game_or_404(session, game_id).payload["steam_app_id"]
+        session.rollback()  # Return the database connection before provider I/O.
         app.state.rate_limiter.check("offers:" + client_ip(request), 30)
-        async with CheapSharkClient() as provider:
-            result = await provider.get_offers(game["steam_app_id"], country)
-        return OfferResponse.model_validate({"game_id": game_id, **result})
+        return await price_response(settings, game_id, steam_app_id, country)
 
     # Python 3.12 and 3.13 use different phrases for HTTP 422.
     validation_response = {422: {"model": AccountMessage, "description": "Unprocessable Content"}}
@@ -883,9 +934,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
         version = watch.alert_version
         started = database_now(session)
         session.rollback()  # Never hold a connection/transaction during provider HTTP.
-        async with CheapSharkClient() as provider:
-            raw = await provider.get_offers(game["steam_app_id"], "US")
-        result = OfferResponse.model_validate({"game_id": game_id, **raw})
+        result = await price_response(settings, game_id, game["steam_app_id"], "US")
         try:
             with request.app.state.database.sessions() as fresh, fresh.begin():
                 current_user = optional_user(request, fresh)
@@ -1076,6 +1125,13 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 "selected": settings.metadata_provider in {"steam_store", "steam_rawg"},
                 "live_probe_performed": False,
                 "endpoint_support": "undocumented_best_effort",
+                "cn_prices": {
+                    "status": "configured_unprobed"
+                    if settings.steam_cn_prices_enabled
+                    else "disabled",
+                    "currency": "CNY",
+                    "country": "CN",
+                },
             },
             "rawg": {
                 "status": "configured_unprobed" if settings.rawg_configured else "not_configured",
