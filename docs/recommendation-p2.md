@@ -48,7 +48,7 @@
 
 ## 持久索引升级
 
-1. 备份数据库，停旧 API 与 worker，用新版本 API 迁移至 `0011`。`embedding_pointer` 新增可空的 `search_revision` 与 `manifest_hash`。旧检查点会按原条件重新计算。仅用 BM25 时无需建索引。
+1. 备份数据库，停旧 API 与 worker，用新版本 API 迁移至 `0012`。从 `0011` 起，`embedding_pointer` 新增可空的 `search_revision` 与 `manifest_hash`。旧检查点会按原条件重新计算。仅用 BM25 时无需建索引。
 2. 按[持久索引配置](catalog-index-v03.md#2-持久索引配置与操作)为 API、worker 和命令行设置同一数据库、端点、模型及不可变版本，选择 `RETRIEVAL_MODE=indexed_hybrid`。用下列命令查看当前指针和可选快照。
 
 ```sh

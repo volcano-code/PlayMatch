@@ -1,0 +1,68 @@
+# Overlay only. Keep a separate Compose project and data volume from local development.
+name: playmatch-production
+
+x-runtime: &runtime
+  PLAYMATCH_ENV: production
+  COOKIE_SECURE: "true"
+  ALLOWED_ORIGINS: https://${PLAYMATCH_PUBLIC_AUTHORITY:?Specify the external DNS name and optional nondefault port}
+  DATABASE_URL: postgresql+psycopg://playmatch:${POSTGRES_PASSWORD:?Provide a random URL-safe database password}@db:5432/${PLAYMATCH_DB_NAME:-playmatch}
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?A production database password is required}
+
+  api:
+    environment: *runtime
+    command: ["uvicorn", "playmatch.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+
+  worker:
+    environment: *runtime
+
+  catalog-sync:
+    environment: *runtime
+
+  metadata-enrichment:
+    environment: *runtime
+
+  web:
+    ports: !reset []
+
+  gateway:
+    image: nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849
+    restart: unless-stopped
+    environment:
+      PLAYMATCH_PUBLIC_AUTHORITY: ${PLAYMATCH_PUBLIC_AUTHORITY:?Specify the external HTTPS authority}
+      NGINX_ENVSUBST_FILTER: ^PLAYMATCH_PUBLIC_AUTHORITY$$
+    volumes:
+      - type: bind
+        source: ./infra/https.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PLAYMATCH_TLS_DIR:?Supply the directory containing fullchain.pem and privkey.pem}/fullchain.pem
+        target: /etc/playmatch/fullchain.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PLAYMATCH_TLS_DIR:?Supply the certificate directory}/privkey.pem
+        target: /etc/playmatch/privkey.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "${PLAYMATCH_BIND_IP:-127.0.0.1}:${PLAYMATCH_HTTPS_PORT:-443}:443"
+    depends_on:
+      web:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "nginx", "-t", "-q"]
+      interval: 20s
+      timeout: 5s
+      start_period: 5s
+      retries: 3

@@ -1,0 +1,36 @@
+# Only PLAYMATCH_PUBLIC_AUTHORITY is substituted by the nginx entrypoint.
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_certificate /etc/playmatch/fullchain.pem;
+    ssl_certificate_key /etc/playmatch/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    access_log off;
+    error_log /dev/stderr crit;
+    client_max_body_size 64k;
+
+    if ($http_host != "${PLAYMATCH_PUBLIC_AUTHORITY}") { return 421; }
+    add_header Strict-Transport-Security "max-age=86400" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    location ~ ^/(health|readyz|metrics)(/|$) { return 404; }
+
+    location / {
+        # Re-resolve the Web service when Compose replaces the container.
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $playmatch_web http://web:3000;
+        proxy_pass $playmatch_web;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Forwarded "";
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 130s;
+    }
+}

@@ -15,3 +15,12 @@
 .ruff_cache
 test-results
 playwright-report
+**/production.env
+**/*.key
+**/*.pem
+**/*.crt
+**/*.pfx
+**/playmatch-backup.json
+**/playmatch-backup.dump
+**/PlayMatch-[AB]-draft*.json
+**/PlayMatch-[AB]-report*.json

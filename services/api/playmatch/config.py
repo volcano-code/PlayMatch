@@ -1,20 +1,48 @@
+import re
 from functools import lru_cache
-from typing import Literal
+from ipaddress import IPv4Address
+from typing import Literal, Self
 from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+def valid_public_origin(value: str) -> bool:
+    if not re.fullmatch(r"https://[a-z0-9.-]+(?::[1-9][0-9]{0,4})?", value):
+        return False
+    url = urlparse(value)
+    host = url.hostname or ""
+    try:
+        if url.port == 443:
+            return False  # Browsers omit the default port in Origin.
+    except ValueError:
+        return False
+    return _valid_hostname(host)
 
-    database_url: str = "sqlite:///./.state/playmatch.db"
+
+def _valid_hostname(host: str) -> bool:
+    # Browsers canonicalize internet-number forms such as 127.1 and 0x7f000001.
+    if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]):
+        try:
+            return str(IPv4Address(host)) == host
+        except ValueError:
+            return False
+    return len(host) <= 253 and all(
+        re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in host.split(".")
+    )
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+
+    playmatch_env: Literal["local", "production"] = "local"
+    database_url: str = Field(default="sqlite:///./.state/playmatch.db", repr=False)
     allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cookie_secure: bool = False
     session_days: int = Field(default=7, ge=1, le=30)
     llm_base_url: str = "https://api.openai.com/v1"
-    llm_api_key: str = ""
+    llm_api_key: str = Field(default="", repr=False)
     llm_model: str = ""
     igdb_client_id: str = ""
     igdb_client_secret: str = Field(default="", repr=False)
@@ -33,7 +61,7 @@ class Settings(BaseSettings):
     embedding_base_url: str = ""
     embedding_model: str = ""
     embedding_revision: str = Field(default="", max_length=128)
-    embedding_api_key: str = ""
+    embedding_api_key: str = Field(default="", repr=False)
     embedding_timeout_seconds: float = Field(default=8, ge=0.1, le=20, allow_inf_nan=False)
     semantic_min_score: float = Field(default=0.65, ge=0, le=1, allow_inf_nan=False)
 
@@ -49,6 +77,26 @@ class Settings(BaseSettings):
     metadata_daily_requests: int = Field(default=600, ge=6, le=10000)
     metadata_refresh_seconds: int = Field(default=604800, ge=3600, le=2592000)
     retrieval_candidate_limit: int = Field(default=256, ge=32, le=512)
+
+    @model_validator(mode="after")
+    def production_requirements(self) -> Self:
+        if self.playmatch_env == "local":
+            return self
+        if not self.cookie_secure or self.run_execution_mode != "external":
+            raise ValueError("Production requires Secure cookies and an external worker")
+        # Also used as the gateway Host. Accept only a single canonical browser origin.
+        if not valid_public_origin(self.allowed_origins):
+            raise ValueError("Production requires one canonical HTTPS origin")
+        if not re.fullmatch(
+            r"postgresql(?:[+]psycopg)?://[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]{32,}"
+            r"@[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/[a-zA-Z0-9_-]+",
+            self.database_url,
+        ):
+            raise ValueError("Use a PostgreSQL URL with a URL-safe password of 32+ characters")
+        db = urlparse(self.database_url)
+        if not _valid_hostname(db.hostname or "") or db.port == 0:
+            raise ValueError("Invalid database host or port")
+        return self
 
     @property
     def metadata_configured(self) -> bool:

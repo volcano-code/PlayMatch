@@ -11,6 +11,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+SCHEMA_VERSION = "0012"
+
 
 class Base(DeclarativeBase):
     pass
@@ -77,6 +79,12 @@ class RunQueueLock(Base):
     __tablename__ = "run_queue_lock"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     revision: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class RecommendationWorkerHeartbeat(Base):
+    __tablename__ = "recommendation_worker_heartbeats"
+    process_key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    seen_at: Mapped[float] = mapped_column(Float, index=True)
 
 
 class RunEventRecord(Base):

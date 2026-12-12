@@ -377,3 +377,23 @@ No public HTTP contract changes or new database migration are required.
   reproducible content. Bind each arm to the complete ordered per-query IDs
   by digest. Withhold ranking lists from reviewers. Recompute before scoring.
 - No change to the public HTTP API, OpenAPI, database or runtime defaults.
+
+## v0.9 P4.1 single-host operations
+
+- Preserve local defaults, public /api/v1, existing /health and OpenAPI. Internal
+  /readyz and /metrics are outside the web proxy and must not be published.
+  /readyz uses 200 or 503 for database, migration head, eligible catalog and
+  consumer availability. /metrics exports aggregate Prometheus gauges only.
+  Never report upstream health from configuration alone.
+- Migration 0012 stores expiring persistent recommendation worker heartbeats.
+  API startup and the container's own /health cannot depend on a worker whose
+  startup already depends on API health. One-shot workers are not long-lived
+  consumers. Readiness is a signal, not authorization or an automatic restart.
+- Explicit PLAYMATCH_ENV=production requires one canonical HTTPS origin,
+  Secure cookies, an external recommendation worker and PostgreSQL with a
+  non-development credential. The single-host overlay publishes only TLS,
+  proxies same-origin requests to Web and preserves streaming. It must not
+  publish the API, the database or a duplicate HTTP listener.
+- PostgreSQL backups remain private. Verify archive integrity and restore only
+  into a new database. No automatic cutover or overwrite. A successful local
+  drill cannot establish deployment, off-site retention, RPO, RTO or uptime.
