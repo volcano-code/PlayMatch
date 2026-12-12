@@ -16,7 +16,8 @@ from pathlib import Path
 
 DUMP = "playmatch-backup.dump"
 MANIFEST = "playmatch-backup.json"
-REVISIONS = ("0011", "0012")
+REVISIONS = ("0011", "0012", "0013")
+ACCOUNT_CHALLENGES = "public.account_challenges"
 HEARTBEATS = "public.recommendation_worker_heartbeats"
 REPOSITORY = Path(__file__).resolve().parents[1]
 CONNECTION = ["--host=/var/run/postgresql", "--port=5432", "--username=playmatch", "--no-password"]
@@ -99,6 +100,7 @@ def revision(container, database):
                   AND to_regclass('public.runs') IS NOT NULL
                   AND to_regclass('public.run_events') IS NOT NULL
                   AND (version_num = '0011' OR to_regclass('{HEARTBEATS}') IS NOT NULL)
+                  AND (version_num <> '0013' OR to_regclass('{ACCOUNT_CHALLENGES}') IS NOT NULL)
            FROM public.alembic_version;""",
     )
     for version in REVISIONS:
@@ -108,6 +110,8 @@ def revision(container, database):
 
 
 def excluded_data(version):
+    if version == "0013":
+        return [HEARTBEATS, ACCOUNT_CHALLENGES]
     return [HEARTBEATS] if version == "0012" else []
 
 
@@ -300,7 +304,10 @@ def restore(container, directory, manifest_sha256, target):
             failure="restore_failed_isolate_target",
         )
     require(revision(container, target) == doc["revision"], "restored_schema_mismatch")
-    if doc["revision"] == "0012":
+    if doc["revision"] == "0013":
+        empty = query(container, target, f"SELECT NOT EXISTS (SELECT 1 FROM {ACCOUNT_CHALLENGES});")
+        require(empty == b"t", "restored_challenges_not_empty")
+    if doc["revision"] in {"0012", "0013"}:
         check_heartbeats(container, target, present=False)
 
 
@@ -324,7 +331,7 @@ def fixture_snapshot(container, database):
 
 
 def drill(container):
-    if revision(container, "playmatch") == "0012":
+    if revision(container, "playmatch") in {"0012", "0013"}:
         check_heartbeats(container, "playmatch", present=True)
     before = fixture_snapshot(container, "playmatch")
     target = "playmatch_restore_" + secrets.token_hex(8)

@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.backup_postgres import check_heartbeats, drill  # noqa: E402
 from scripts.check_production import check, compose_command  # noqa: E402
+from scripts.smoke_client_limits import check_client_limits  # noqa: E402
 
 
 def require(ok, message):
@@ -61,6 +62,7 @@ def configure(folder):
     env_file.touch(mode=0o600)
     env_file.write_text(
         f"POSTGRES_PASSWORD={secrets.token_hex(24)}\n"
+        f"PLAYMATCH_PROXY_SECRET={secrets.token_hex(32)}\n"
         f"PLAYMATCH_PUBLIC_AUTHORITY={authority}\n"
         f"PLAYMATCH_TLS_DIR={folder}\n"
         f"PLAYMATCH_BIND_IP=127.0.0.1\nPLAYMATCH_HTTPS_PORT={port}\n"
@@ -162,11 +164,35 @@ def exercise(folder):
         compose("up", "-d", "--build", "--wait", "--wait-timeout", "150")
         with httpx.Client(base_url=origin, verify=trust, trust_env=False, timeout=15) as client:
             register(client, origin)
+            check_client_limits(compose, client, origin, folder / "fullchain.pem")
+            require(
+                client.post(
+                    "/api/v1/auth/email-verification/request", headers={"Origin": origin}
+                ).status_code
+                == 503,
+                "Account mail should be disabled",
+            )
             probe(compose, ready=True, queued=0)
             print("HTTPS, Host, Origin, secure session and internal probes passed", flush=True)
             path, results = queue_and_recover(client, compose, origin)
             print("Worker expiry, queued SSE, completion and recovery passed", flush=True)
             container = compose("ps", "-q", "db", capture_output=True, text=True).stdout.strip()
+            # Seed a non-usable challenge to prove restore does not replay pending codes.
+            compose(
+                "exec",
+                "-T",
+                "db",
+                "psql",
+                "-U",
+                "playmatch",
+                "-d",
+                "playmatch",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                "INSERT INTO account_challenges(user_id,purpose,nonce,code_mac,issued_at,guesses_left) "
+                "SELECT id, 'verify', 'fixture', '', 0, 0 FROM users",
+            )
             target = drill(container)
             print("PostgreSQL restore, heartbeat exclusion and content checks passed", flush=True)
             # Switch only this synthetic deployment. The operator CLI never does this.

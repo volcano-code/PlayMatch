@@ -6,7 +6,7 @@ install:
 	npm --prefix tests/e2e ci
 
 api:
-	uv run uvicorn playmatch.main:app --host 127.0.0.1 --port 8000
+	uv run uvicorn playmatch.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 
 web:
 	npm --prefix apps/web run dev

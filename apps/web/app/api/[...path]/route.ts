@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { forwardGatewayIdentity } from "@/lib/proxy-client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +17,11 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const upstream = new URL(`/api/${path.map(encodeURIComponent).join("/")}`, origin);
   upstream.search = request.nextUrl.search;
   const headers = new Headers();
+  if (
+    !forwardGatewayIdentity(process.env.PLAYMATCH_PROXY_SECRET, upstream, request.headers, headers)
+  ) {
+    return Response.json({ detail: "请从站点入口访问。" }, { status: 403 });
+  }
   for (const name of [
     "accept",
     "content-type",

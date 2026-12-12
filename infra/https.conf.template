@@ -1,4 +1,14 @@
-# Only PLAYMATCH_PUBLIC_AUTHORITY is substituted by the nginx entrypoint.
+# The nginx entrypoint substitutes only the authority and gateway secret.
+# Replace both headers on API requests and discard them on all other paths.
+map $uri $playmatch_identity {
+    default "";
+    ~^/api/v1/ "${PLAYMATCH_PROXY_SECRET}";
+}
+map $uri $playmatch_client {
+    default "";
+    ~^/api/v1/ $remote_addr;
+}
+
 server {
     listen 443 ssl default_server;
     server_name _;
@@ -28,7 +38,12 @@ server {
         proxy_set_header X-Forwarded-Host $http_host;
         proxy_set_header X-Forwarded-Proto https;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Forwarded "";
+        proxy_set_header X-PlayMatch-Gateway $playmatch_identity;
+        proxy_set_header X-PlayMatch-Client-IP $playmatch_client;
+        proxy_hide_header X-PlayMatch-Gateway;
+        proxy_hide_header X-PlayMatch-Client-IP;
         proxy_buffering off;
         proxy_cache off;
         proxy_read_timeout 130s;

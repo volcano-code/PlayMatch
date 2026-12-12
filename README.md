@@ -1,5 +1,7 @@
 # PlayMatch
 
+> **v0.9 P4.2 支持邮箱验证和密码找回。** 在页顶账户入口验证邮箱，或在登录弹窗选择“忘记密码？”。[账户邮件](docs/account-mail-v09.md)默认关闭。升级已有 HTTPS 部署时须新增独立的 `PLAYMATCH_PROXY_SECRET`，见[按客户端 IP 限流](docs/client-limits-v09.md)。
+
 > **v0.9 P4.1 提供单机 HTTPS 部署和恢复演练。** 见[启动与预检](docs/operations-v09.md)、[监控](docs/monitoring-v09.md)和[备份恢复](docs/backup-v09.md)。默认仍仅在本机使用，尚未部署公网。
 
 > **v0.9 P3 已冻结新题集并完成八组离线测量。** 双人盲评表可离线使用，目前尚无真人评分结论。见[评审流程与复现命令](docs/evaluation-p3.md)。默认仍使用 BM25 和 48 款目录，支持[四轮追问与可选排序](docs/recommendation-p2.md)。
@@ -24,7 +26,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 | 检索 | 默认 BM25，可选向量融合。大目录支持在载入有限正文前合并 SQL 词项与持久索引候选 |
 | 可信约束 | 区分 verified / unknown；处理平台、中文界面、合作、负向主题、预算和已拥有排除 |
 | 持久任务 | SQL 持久队列、幂等提交、独立 worker、租约 fencing、有限重试、取消、SSE 重连 |
-| 用户系统 | Argon2 密码哈希、HttpOnly 会话 Cookie、CSRF 与账户数据隔离 |
+| 用户系统 | Argon2 密码哈希、HttpOnly 会话、CSRF 防护、邮箱验证、重置密码后撤销全部会话 |
 | 个性化 | 收藏、目标价、喜欢/不喜欢/已拥有反馈，可选基于个人主题和类型的排序 |
 | 价格提醒 | 用户明确授权后的一次性 US/USD 查价与站内通知 |
 | Steam 目录 | 可选全量/增量身份发现、持久游标、失败续传和状态查询 |
@@ -40,9 +42,9 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 - **大目录仍可能漏召回。** 默认使用 SQL 词项候选。可选 `indexed_hybrid` 对最多 5,000 款有效资料进行精确向量扫描，按排名融合后截断候选。合成容量测试无法证明真实覆盖率或推荐质量。
 - **中文与玩法标签保持保守。** Steam Store 明确列出的简体中文支持可作为供应商正向证据；缺失仍为 unknown。合作模式只在商店明确列出 Online Co-op / Local Co-op 时赋值；不从缺失字段推断否定结论。
 - **价格只覆盖当前已接通的 US/USD CheapShark 观测报价。** 报价不保证版本、激活地区或结算资格等价，也不保证最低可购价；没有证据时保留未知，不将美元换算成国区人民币售价。
-- **价格提醒不是持续监控。** 用户需要明确开启一次性规则并主动点击“查价并检查提醒”；目前没有后台持续轮询或外部邮件投递。
+- **价格提醒不是持续监控。** 用户需要明确开启一次性规则并主动点击“查价并检查提醒”；目前没有后台持续轮询或价格邮件投递。
 - **真实上游需要部署后验收。** Steam Store AppDetails 是未文档化的 best-effort 商店接口，不是官方 Web API；RAWG 需要自行申请 API Key，且必须遵循其当前计划、署名和使用条款。HTTP fixture、合成数据和容量测试不代表已经抓取真实全库或证明上游持续可用。
-- **公开部署尚待验收。** 目标主机仍需证书与续期、入口限流、邮箱验证与找回、异地备份、恢复演练、告警和持续运行验收。
+- **公开部署尚待验收。** 目标主机仍需证书与续期、代理网络拓扑、实际邮箱送达、异地备份、恢复演练、告警和持续运行验收。
 
 ## 快速启动
 
@@ -81,7 +83,7 @@ npm --prefix apps/web ci
 终端 A，启动 API（默认 SQLite、内嵌 SQL 队列消费者，并在启动时执行迁移）：
 
 ```bash
-uv run uvicorn playmatch.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn playmatch.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
 终端 B，启动前端：
@@ -160,7 +162,7 @@ RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图�
 
 ## 操作员资料审核
 
-`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。本版预览和应用要求数据库已完成迁移 0012。自动 worker 的 `--once` 仍会直接处理一批任务。
+`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。本版预览和应用要求数据库已完成迁移 0013。自动 worker 的 `--once` 仍会直接处理一批任务。
 
 ## Steam / Metadata 接入预检
 
@@ -179,7 +181,7 @@ uv run python scripts/check_ingestion_readiness.py --api-base-url http://127.0.0
 
 ## 用户主动触发的价格提醒
 
-CheapShark 不需要 API Key。用户登录后可在收藏中设置 US/USD 目标价、阅读并同意授权说明、开启一次性规则，再主动点击“查价并检查提醒”。符合条件的观测结果会进入站内通知中心。收藏、普通报价查询和页面刷新不会自动开启提醒；没有持续后台抓价或外部邮件投递。
+CheapShark 不需要 API Key。用户登录后可在收藏中设置 US/USD 目标价、阅读并同意授权说明、开启一次性规则，再主动点击“查价并检查提醒”。符合条件的观测结果会进入站内通知中心。收藏、普通报价查询和页面刷新不会自动开启提醒；没有持续后台抓价或价格邮件投递。
 
 ## 测试与复现
 
@@ -264,6 +266,8 @@ flowchart TD
 - [v0.9 P3 验收记录](docs/validation-v09-p3.md)
 - [v0.9 P4.1 单机 HTTPS](docs/operations-v09.md) · [内部监控](docs/monitoring-v09.md) · [数据库恢复](docs/backup-v09.md)
 - [v0.9 P4.1 验收记录](docs/validation-v09-p4-1.md)
+- [v0.9 P4.2 账户邮件](docs/account-mail-v09.md) · [客户端限流](docs/client-limits-v09.md) · [手机端找回密码界面](docs/screenshots/account-reset-mobile.png)
+- [v0.9 P4.2 验收记录](docs/validation-v09-p4-2.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
@@ -275,6 +279,6 @@ v0.9 已完成多来源资料小样本和推荐引擎实验，正在进行独立
 2. **P1 真实数据验收**：Steam Store 小样本已验收。RAWG 精确链接补充另需密钥和使用许可；IGDB 仅作为可选 provider。
 3. **P2 推荐引擎升级**：已在原开发集上对照 BM25、向量融合与证据重排，并测试多轮条件继承和偏好排序。尚无独立质量提升证据。
 4. **P3 独立评测**已覆盖新查询划分、硬约束违规、延迟与用量。收齐两份人工评分后可计算全目录 Recall、MRR 和 nDCG。
-5. **P4 产品化**已支持单机 HTTPS、worker 就绪检查和备份恢复。后续推进账号验证与找回、目标环境运营验收和地区价格覆盖。
+5. **P4 产品化**已支持单机 HTTPS、内部监控、备份恢复、邮箱验证与找回、按客户端 IP 限流。后续推进目标环境运营验收和地区价格覆盖。
 
 不把计划、合成测试、开发挑战集或未配置的供应商能力写成已交付成果。

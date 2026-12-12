@@ -43,6 +43,8 @@ jobs:
       - run: uv sync --frozen --extra dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: Check exported OpenAPI is current
+        run: uv run python scripts/check_openapi.py
       - run: uv run pytest -q --junitxml=/tmp/python-results.xml
       - name: Check ingestion preflight without external credentials or network
         run: |
@@ -127,14 +129,14 @@ jobs:
         run: |
           uv run python -c "import psycopg; c=psycopg.connect('postgresql://playmatch:ci-only-password@127.0.0.1:5432/playmatch_test', autocommit=True); c.execute('CREATE DATABASE metadata_quality_test'); c.close()"
           uv run pytest services/api/tests/test_metadata_quality.py -q --junitxml=/tmp/metadata-quality-postgres.xml
-      - name: Verify reviews, sampling, semantic recall, reranking and operations on isolated PostgreSQL
+      - name: Verify review, recommendation, operations and account security on isolated PostgreSQL
         env:
           PGPASSWORD: ci-only-password
           METADATA_REVIEW_TEST_DATABASE_URL: postgresql+psycopg://playmatch:ci-only-password@127.0.0.1:5432/playmatch_review_test
           PLAYMATCH_ALLOW_DISPOSABLE_DB: 'yes'
         run: |
           psql -h 127.0.0.1 -U playmatch -d playmatch_test -v ON_ERROR_STOP=1 -c 'CREATE DATABASE playmatch_review_test'
-          uv run pytest services/api/tests/test_metadata_review.py services/api/tests/test_metadata_sample_worker.py services/api/tests/test_semantic_candidates.py services/api/tests/test_rerank.py services/api/tests/test_operations.py -q --junitxml=/tmp/metadata-review-postgres.xml
+          uv run pytest services/api/tests/test_metadata_review.py services/api/tests/test_metadata_sample_worker.py services/api/tests/test_semantic_candidates.py services/api/tests/test_rerank.py services/api/tests/test_operations.py services/api/tests/test_account_codes.py -q --junitxml=/tmp/metadata-review-postgres.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -153,8 +155,6 @@ jobs:
             /tmp/metadata-quality-postgres.xml
             /tmp/metadata-review-postgres.xml
           retention-days: 14
-      - name: Check exported OpenAPI is current
-        run: uv run python scripts/check_openapi.py
       - name: Exercise PostgreSQL migrations and account persistence
         env:
           DATABASE_URL: postgresql+psycopg://playmatch:ci-only-password@127.0.0.1:5432/playmatch_test
@@ -187,7 +187,12 @@ jobs:
       - run: npm --prefix apps/web run build
       - run: npm --prefix tests/e2e ci
       - run: npx --prefix tests/e2e playwright install --with-deps chromium
-      - run: npm --prefix tests/e2e test
+      # These specs create five accounts. Start a new API process so retries
+      # cannot consume the other specs' shared loopback registration quota.
+      - name: Browser flows with separate notification registration quota
+        run: |
+          npm --prefix tests/e2e test -- notifications-v05.spec.ts
+          npm --prefix tests/e2e test -- --grep-invert notifications-v05.spec.ts
         env:
           NEXT_TELEMETRY_DISABLED: '1'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

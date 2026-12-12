@@ -29,6 +29,7 @@ class Docker:
         self.snapshots = [SNAPSHOT] * 3
         self.source_heartbeat = b"t"
         self.target_heartbeat = b"f"
+        self.empty_challenges = b"t"
 
     def __call__(self, argv, *, stdin, input, stdout, stderr, timeout, check):
         assert argv[:6] == ["docker", "exec", "-i", "--user", "postgres", CONTAINER]
@@ -49,6 +50,8 @@ class Docker:
                 assert b"WITH TEMPLATE template0" in input
             elif b"alembic_version" in input:
                 cmd, data = "schema", self.revision
+            elif b"account_challenges" in input:
+                cmd, data = "challenges", self.empty_challenges
             elif b"jsonb_agg" in input:
                 cmd, data = "snapshot", self.snapshots.pop(0)
             elif b"recommendation_worker_heartbeats" in input:
@@ -59,7 +62,10 @@ class Docker:
         elif cmd == "pg_dump":
             assert "--format=custom" in argv and "--no-password" in argv
             excluded = "--exclude-table-data=public.recommendation_worker_heartbeats" in argv
-            assert excluded == (self.revision == b"17|0012|t")
+            assert excluded == (self.revision in (b"17|0012|t", b"17|0013|t"))
+            assert ("--exclude-table-data=public.account_challenges" in argv) == (
+                self.revision == b"17|0013|t"
+            )
             stdout.write(ARCHIVE)
         else:
             assert cmd == "pg_restore" and stdout == subprocess.DEVNULL
@@ -129,6 +135,21 @@ def test_pre_upgrade_backup_keeps_existing_schema_without_heartbeat_table(docker
     assert tool.verify(path, digest)["excluded_table_data"] == []
     tool.restore(CONTAINER, path, digest, TARGET)
     assert "heartbeat" not in docker.calls
+
+
+def test_0013_excludes_temporary_codes_and_verifies_empty_restore(docker, tmp_path):
+    docker.revision = b"17|0013|t"
+    directory = tmp_path / "with-codes"
+    receipt = tool.backup(CONTAINER, directory)
+    assert tool.verify(directory, receipt)["excluded_table_data"] == [
+        tool.HEARTBEATS,
+        tool.ACCOUNT_CHALLENGES,
+    ]
+    tool.restore(CONTAINER, directory, receipt, TARGET)
+    assert docker.calls[-2:] == ["challenges", "heartbeat"]
+    docker.empty_challenges = b"f"
+    with pytest.raises(tool.BackupError, match="restored_challenges_not_empty"):
+        tool.restore(CONTAINER, directory, receipt, TARGET + "_unsafe")
 
 
 def test_reject_replayed_or_absent_fixture_heartbeat(bundle, docker):

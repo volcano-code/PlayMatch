@@ -109,8 +109,10 @@ export interface Run {
 export interface User {
   id: string;
   email: string;
+  email_verified: boolean;
 }
 export interface Capabilities {
+  account_email: "disabled" | "configured";
   catalog_mode: "curated_starter" | "igdb" | "mixed";
   retrieval_mode: "keyword_baseline" | "bm25" | "hybrid" | "indexed_hybrid";
   candidate_generation?: "sql_postings_then_rerank" | "sql_semantic_rrf";

@@ -24,7 +24,7 @@ PY
 | 就绪字段 | 通过条件 |
 | --- | --- |
 | `database` | 能查询数据库当前时间 |
-| `schema` | 当前迁移版本为 `0012`，队列锁、目录锁和检索版本单例存在，探针所需的表可读 |
+| `schema` | 当前迁移版本为 `0013`，队列锁、目录锁和检索版本单例存在，探针所需的表可读 |
 | `catalog` | 至少一条游戏资料未屏蔽，且没有过期 |
 | `worker` | 外部模式至少一个常驻推荐进程有有效心跳，内嵌模式至少一个本地执行线程存活且执行器未停止 |
 
@@ -32,7 +32,7 @@ PY
 
 ## 心跳与升级
 
-升级前备份数据库，停旧 API 和 worker。让新 API 完成 `0012` 迁移，再启动配套的新 worker。当前资料审核工具也要求 `0012`。降级到 `0011` 前先停止新版本进程。该步只移除心跳表及索引，保留推荐任务和游戏目录。重新升级后需重新启动常驻进程。
+升级前备份数据库，停旧 API 和 worker。让新 API 完成 `0013` 迁移，再启动配套的新 worker。当前资料审核工具也要求 `0013`。降级前先停止新版本进程。降至 `0012` 会移除邮箱验证状态与验证码，再降至 `0011` 会移除心跳表及索引，保留推荐任务和游戏目录。重新升级后需重新启动常驻进程。
 
 `RUN_EXECUTION_MODE=external` 时，每个常驻推荐 worker 使用随机进程键，在成功轮询队列后，或监督仍持有租约的子任务时，向共享数据库表 `recommendation_worker_heartbeats` 写入数据库时间。写入间隔至少 5 秒，空闲轮询不会每次都写心跳。通过数据库时钟判断最近 30 秒内的心跳，排除未来时间。
 
@@ -76,4 +76,4 @@ scrape_configs:
 uv run --frozen --extra dev pytest -q services/api/tests/test_operations.py
 ```
 
-默认使用独立临时 SQLite。也可将 `METADATA_REVIEW_TEST_DATABASE_URL` 设为专用、可丢弃的 PostgreSQL 测试库，并显式设置 `PLAYMATCH_ALLOW_DISPOSABLE_DB=yes`。测试夹具为每个用例建立和删除独立 schema，包含真实常驻进程的注册及退出，以及 `0012 → 0011 → 0012` 升降级检查。请勿指向运行库。
+默认使用独立临时 SQLite。也可将 `METADATA_REVIEW_TEST_DATABASE_URL` 设为专用、可丢弃的 PostgreSQL 测试库，并显式设置 `PLAYMATCH_ALLOW_DISPOSABLE_DB=yes`。测试夹具为每个用例建立和删除独立 schema，包含真实常驻进程的注册及退出，以及 `0013 → 0011 → 0013` 升降级检查。请勿指向运行库。

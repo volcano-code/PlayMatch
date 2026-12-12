@@ -69,11 +69,27 @@ test('inbox data is removed on logout; only the owner sees notification history'
   await page.request.post(`/api/v1/watchlist/${game.id}/check`);
   await page.getByRole('button', {name:'通知中心',exact:true}).click();
   await expect(page.getByTestId('notification-card')).toHaveCount(1);
+  // Hold the response so navigating during sign-out is tested deterministically.
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/auth/logout', async route => {
+    const response = await route.fetch();
+    await pending;
+    await route.fulfill({response});
+  });
   await page.getByRole('button', {name:'退出登录'}).click();
+  try {
+    await expect(page.getByRole('button', {name:'通知中心',exact:true})).toBeDisabled();
+    await expect(page.getByRole('button', {name:'正在退出'})).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button', {name:'登录 / 注册'})).toBeVisible();
   await page.getByRole('button', {name:'通知中心',exact:true}).click();
   await expect(page.getByRole('heading', {name:'登录后查看你的通知'})).toBeVisible();
   await expect(page.getByTestId('notification-card')).toHaveCount(0);
-  await page.request.post('/api/v1/auth/register', {data:{email:`new-${randomUUID()}@example.test`,password:'Other-e2e-only-582!'}});
+  const another = await page.request.post('/api/v1/auth/register', {data:{email:`new-${randomUUID()}@example.test`,password:'Other-e2e-only-582!'}});
+  expect(another.status()).toBe(201);
   await page.reload();
   await page.getByRole('button', {name:'通知中心',exact:true}).click();
   await expect(page.getByRole('heading', {name:'还没有站内通知'})).toBeVisible();

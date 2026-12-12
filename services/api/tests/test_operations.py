@@ -27,7 +27,7 @@ from playmatch.models import (
 from playmatch.operations import HEARTBEAT_INTERVAL, HEARTBEAT_TTL, WorkerHeartbeat
 from playmatch.review_bundle import ReviewError
 from playmatch.review_database import catalog_session
-from playmatch.run_queue import database_now
+from playmatch.run_queue import RunQueue, database_now
 from sqlalchemy import delete, event, func, inspect, select, update
 from sqlalchemy.exc import OperationalError
 
@@ -370,3 +370,41 @@ def test_independent_worker_process_registers_and_withdraws(external, review_db,
             process.wait(timeout=5)
     assert process.returncode == 0 and not health.exists()
     assert not readiness(external, 503)["worker"]
+
+
+def test_sse_includes_terminal_commit_immediately_after_poll(external, review_db):
+    """An event read must never be paired with a newer terminal status."""
+    created = external.post(
+        "/api/v1/runs", json={"query": "太空探索"}, headers={"Idempotency-Key": str(uuid4())}
+    ).json()
+    run_id = created["id"]
+    endpoint = f"/api/v1/runs/{run_id}/events"
+    headers = {"X-Run-Token": created["access_token"]}
+    reader = external.app.state.database.engine
+    committed = False
+
+    def finish_after_read(conn, cursor, statement, parameters, context, many):
+        nonlocal committed
+        if (
+            not committed
+            and "run_events" in statement.lower()
+            and statement.lstrip().lower().startswith("select")
+        ):
+            committed = True
+            # A separate connection commits the status and final events together,
+            # after the polling SELECT has already established its snapshot.
+            with review_db.sessions.begin() as writer:
+                RunQueue(review_db, external.app.state.settings).cancel(writer, run_id)
+
+    event.listen(reader, "after_cursor_execute", finish_after_read)
+    try:
+        response = external.get(endpoint, headers=headers)
+    finally:
+        event.remove(reader, "after_cursor_execute", finish_after_read)
+    assert committed and response.status_code == 200
+    events = [line for line in response.text.splitlines() if line.startswith("event: ")]
+    assert events[-2:] == ["event: result", "event: done"]
+    assert events.count("event: done") == 1
+    last_id = [line[4:] for line in response.text.splitlines() if line.startswith("id: ")][-1]
+    exhausted = external.get(endpoint, headers={**headers, "Last-Event-ID": last_id})
+    assert exhausted.status_code == 200 and exhausted.content == b""

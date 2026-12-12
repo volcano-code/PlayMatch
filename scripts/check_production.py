@@ -85,6 +85,22 @@ def validate_stack(stack, ca_file=None, *, expected_database="playmatch"):
     authority = gateway["environment"]["PLAYMATCH_PUBLIC_AUTHORITY"]
     password = services["db"]["environment"]["POSTGRES_PASSWORD"]
     api_url = services["api"]["environment"]["DATABASE_URL"]
+    proxy = services["api"]["environment"].get("PLAYMATCH_PROXY_SECRET", "")
+    if (
+        not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", proxy)
+        or "--no-proxy-headers" not in services["api"]["command"]
+        or any(
+            services[role]["environment"].get("PLAYMATCH_PROXY_SECRET") != proxy
+            for role in ("web", "gateway")
+        )
+    ):
+        raise ValueError("Invalid gateway identity")
+    for role in ("web", "gateway", "worker", "catalog-sync", "metadata-enrichment", "db"):
+        env = services[role]["environment"]
+        if any(env.get(key) for key in ("ACCOUNT_CODE_SECRET", "SMTP_PASSWORD")) or (
+            role not in ("web", "gateway") and env.get("PLAYMATCH_PROXY_SECRET")
+        ):
+            raise ValueError("Credentials outside their intended services")
     for name in ("api", "worker", "catalog-sync", "metadata-enrichment"):
         # Validate the same structured settings used by the container. Never print
         # Compose config, Pydantic inputs or connection strings to the operator.
