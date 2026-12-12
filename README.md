@@ -259,6 +259,7 @@ flowchart TD
 - [v0.9 P2 推荐实验、四轮追问与索引升级](docs/recommendation-p2.md)
 - [v0.9 P2 验收记录](docs/validation-v09-p2.md)
 - [v0.9 P3 离线测量与双人盲评](docs/evaluation-p3.md)
+- [v0.9 P3 验收记录](docs/validation-v09-p3.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
