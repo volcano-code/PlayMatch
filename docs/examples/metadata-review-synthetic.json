@@ -1,0 +1,264 @@
+{
+  "kind": "playmatch_metadata_review",
+  "schema_version": 1,
+  "policy": "steam-store-rawg-v1",
+  "created_at": "2026-12-12T07:36:32.891575+00:00",
+  "target_id": "f85fc383850b428f9c17b821124a7bac",
+  "key": "demo-v1",
+  "candidate": {
+    "kind": "playmatch_metadata_candidate",
+    "schema_version": 1,
+    "policy": "steam-store-rawg-v1",
+    "created_at": "2026-12-12T07:36:32.546495+00:00",
+    "mode": "synthetic",
+    "provider": "steam_rawg",
+    "scope": "collection",
+    "observations": {
+      "steam_store": {
+        "requests": 1,
+        "succeeded": 1,
+        "failed": 0,
+        "auth_requests": 0,
+        "duration_ms_total": 0.37386699113994837,
+        "duration_ms_max": 0.37386699113994837,
+        "accepted": 1,
+        "rejected": 1,
+        "skipped": 0,
+        "reasons": {
+          "record:not_verified_base_game": 1
+        },
+        "fields": {
+          "chinese_support": 1,
+          "description": 1,
+          "genres": 1,
+          "platforms": 1,
+          "themes": 1,
+          "coop": 1
+        }
+      },
+      "rawg": {
+        "requests": 3,
+        "succeeded": 3,
+        "failed": 0,
+        "auth_requests": 0,
+        "duration_ms_total": 0.3778180107474327,
+        "duration_ms_max": 0.16114802565425634,
+        "accepted": 1,
+        "rejected": 0,
+        "skipped": 1,
+        "reasons": {
+          "record:primary_rejected": 1
+        },
+        "fields": {
+          "genres": 1,
+          "themes": 1
+        }
+      }
+    },
+    "items": [
+      {
+        "appid": 4100000001,
+        "payload": {
+          "id": "steam-4100000001",
+          "steam_app_id": 4100000001,
+          "title": "Synthetic Observatory",
+          "title_zh": "Synthetic Observatory",
+          "aliases": [],
+          "description": "Synthetic fixture. Restore a mountain observatory together.",
+          "themes": [
+            "Puzzle",
+            "Online Co-op",
+            "Adventure",
+            "Astronomy"
+          ],
+          "genres": [
+            "Puzzle",
+            "Adventure"
+          ],
+          "platforms": [
+            "PC"
+          ],
+          "chinese_support": "verified",
+          "coop": "online",
+          "horror": "unknown",
+          "image_url": "",
+          "store_url": "https://store.steampowered.com/app/4100000001/",
+          "evidence": [
+            {
+              "label": "Steam Store AppDetails 游戏资料",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "metadata",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 游戏简介原文清理版",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "description",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 类型与商店分类",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "themes",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 平台字段显示 Windows",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "platforms",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 游戏类型",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "genres",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 明确列出简体中文支持；商店语言声明，未独立验证安装包",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "chinese_support",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "Steam Store 明确列出 Online Co-op",
+              "url": "https://store.steampowered.com/app/4100000001/",
+              "field": "coop",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "RAWG 补充游戏类型",
+              "url": "https://rawg.io/games/synthetic-observatory",
+              "field": "genres",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "RAWG 补充类型与标签；已核验 Steam 商店链接身份",
+              "url": "https://rawg.io/games/synthetic-observatory",
+              "field": "themes",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            },
+            {
+              "label": "RAWG 补充游戏元数据；已核验 Steam 商店链接身份",
+              "url": "https://rawg.io/games/synthetic-observatory",
+              "field": "metadata",
+              "observed_at": "2026-12-12T07:36:32.545651+00:00"
+            }
+          ],
+          "metadata_status": "provider",
+          "estimated_hours": null
+        },
+        "sources": [
+          {
+            "provider_id": "steam-store:4100000001",
+            "observed_at": "2026-12-12T07:36:32.545651+00:00",
+            "content_hash": "875482047f69b147a092a7296b90f05d585cf0119c1479f78e524b8f7dbbff35"
+          },
+          {
+            "provider_id": "rawg:90001",
+            "observed_at": "2026-12-12T07:36:32.545651+00:00",
+            "content_hash": "6c73042479df0575d6ad6b7c748ced684301ca22a6ed962727ccd0fe4ff52fc7"
+          }
+        ],
+        "observed_at": "2026-12-12T07:36:32.545651+00:00",
+        "facts": {
+          "steam_store": {
+            "appid": 4100000001,
+            "type": "game",
+            "name": "Synthetic Observatory",
+            "description": "Synthetic fixture. Restore a mountain observatory together.",
+            "genres": [
+              "Puzzle"
+            ],
+            "categories": [
+              "Online Co-op"
+            ],
+            "supported_languages": "english, simplified chinese",
+            "platforms": {
+              "windows": true
+            },
+            "image_url": ""
+          },
+          "rawg": {
+            "id": 90001,
+            "slug": "synthetic-observatory",
+            "steam_url": "https://store.steampowered.com/app/4100000001/",
+            "genres": [
+              "Adventure"
+            ],
+            "tags": [
+              "Astronomy"
+            ]
+          }
+        }
+      },
+      {
+        "appid": 4100000002,
+        "error": "not_verified_base_game"
+      }
+    ],
+    "refresh_seconds": 604800,
+    "expires_at": "2026-12-19T07:36:32.545651+00:00",
+    "sha256": "e7ebb1210c94e5102bc50ffbd917b3ab13665112da0d40eb13f1832ac0959b0f"
+  },
+  "plan": [
+    {
+      "appid": 4100000001,
+      "action": "inserted",
+      "reason": "new_record",
+      "blocking": false,
+      "changed_fields": [
+        "aliases",
+        "chinese_support",
+        "coop",
+        "description",
+        "estimated_hours",
+        "evidence",
+        "genres",
+        "horror",
+        "id",
+        "image_url",
+        "metadata_status",
+        "platforms",
+        "steam_app_id",
+        "store_url",
+        "themes",
+        "title",
+        "title_zh"
+      ],
+      "removed_fields": [],
+      "added_sources": [
+        "rawg:90001",
+        "steam-store:4100000001"
+      ],
+      "removed_sources": [],
+      "valid_until": "2026-12-19T07:36:32.545651+00:00",
+      "preconditions": {
+        "source_hash": "f04dcf4c71a887df43e9dc7a6d6b011a98fdb5b230dd65cd72e63d44fae05243",
+        "game_count": 0,
+        "games_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "source_count": 0,
+        "sources_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    },
+    {
+      "appid": 4100000002,
+      "action": "rejected",
+      "reason": "not_verified_base_game",
+      "blocking": false,
+      "changed_fields": [],
+      "removed_fields": [],
+      "added_sources": [],
+      "removed_sources": [],
+      "valid_until": null,
+      "preconditions": {
+        "source_hash": "fcfa7ccc9ce993115c37aa618130ced1ee71e23e7b5c00b055372a20813bf103",
+        "game_count": 0,
+        "games_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "source_count": 0,
+        "sources_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      }
+    }
+  ],
+  "sha256": "6724245cf50b14ab2462e12ae0b2e7831a0bb3151044b80237ed5a0125a45a50"
+}

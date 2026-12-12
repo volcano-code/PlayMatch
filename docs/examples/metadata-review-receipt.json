@@ -1,0 +1,11 @@
+{
+  "key": "demo-v1",
+  "sha256": "6724245cf50b14ab2462e12ae0b2e7831a0bb3151044b80237ed5a0125a45a50",
+  "mode": "synthetic",
+  "applied_at": "2026-12-12T07:36:44.031001+00:00",
+  "inserted": 1,
+  "updated": 0,
+  "preserved": 0,
+  "unchanged": 0,
+  "rejected": 1
+}

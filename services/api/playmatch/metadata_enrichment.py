@@ -5,10 +5,13 @@ metadata + lexical-index writes. Provider-specific network work stays outside tr
 """
 
 import logging
+import math
+import re
 from dataclasses import dataclass
+from datetime import datetime
 from secrets import token_hex
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import Text, case, func, literal_column, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from playmatch.catalog_import import digest
@@ -25,6 +28,7 @@ from playmatch.models import (
 )
 from playmatch.providers.cheapshark import ProviderRequestError
 from playmatch.run_queue import database_now
+from playmatch.schemas import Game
 
 LEASE_SECONDS = 90
 REQUEST_RESERVATION = 6  # Upper bound incl. existing IGDB token/retry path, not actual calls.
@@ -63,6 +67,133 @@ def lock_catalog(session):
     session.execute(
         update(CatalogLock).where(CatalogLock.id == 1).values(revision=CatalogLock.revision)
     )
+
+
+def game_appid_text(session):
+    """Match the expression index in 0010, including rows with non-Steam slugs."""
+    if session.get_bind().dialect.name == "postgresql":
+        return GameRecord.payload.op("->>", return_type=Text)(literal_column("'steam_app_id'"))
+    return func.json_extract(GameRecord.payload, literal_column("'$.steam_app_id'")).cast(Text)
+
+
+def protected_record(record: GameRecord | None) -> bool:
+    return record is not None and (
+        record.metadata_origin not in {"igdb_auto", "provider_auto"}
+        or record.payload.get("metadata_status") == "curated"
+    )
+
+
+def record_identity_conflict(record: GameRecord | None, appid: int) -> bool:
+    """Manual titles may have legacy slugs. Automatic records must use steam-{appid}."""
+    return record is not None and (
+        type(record.payload.get("steam_app_id")) is not int
+        or record.payload["steam_app_id"] != appid
+        or record.payload.get("id") != record.id
+        or (not protected_record(record) and record.id != f"steam-{appid}")
+    )
+
+
+class _SourceConflict(ValueError):
+    """Worker reports a rejected job. Operator imports must abort their transaction."""
+
+
+def _source_ids(appid: int, sources: list[dict], origin: str) -> set[str]:
+    if not isinstance(sources, list) or not 1 <= len(sources) <= 2:
+        raise ValueError("Invalid metadata provenance")
+    ids = set()
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ValueError("Invalid metadata provenance")
+        key = source.get("provider_id")
+        observed = source.get("observed_at")
+        digest_value = source.get("content_hash")
+        if (
+            not isinstance(key, str)
+            or not 1 <= len(key) <= 40
+            or key in ids
+            or not isinstance(observed, str)
+            or len(observed) > 40
+            or datetime.fromisoformat(observed).tzinfo is None
+            or not isinstance(digest_value, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", digest_value)
+        ):
+            raise ValueError("Invalid metadata provenance")
+        ids.add(key)
+    if origin == "igdb_auto":
+        if len(ids) != 1 or not re.fullmatch(r"[1-9][0-9]{0,18}", sources[0]["provider_id"]):
+            raise ValueError("Invalid IGDB identity")
+    elif origin == "provider_auto":
+        steam = f"steam-store:{appid}"
+        if steam not in ids or any(
+            not re.fullmatch(r"rawg:[1-9][0-9]*", key) for key in ids - {steam}
+        ):
+            raise ValueError("Invalid Steam/RAWG identity")
+    else:
+        raise ValueError("Invalid metadata origin")
+    return ids
+
+
+def write_provider_record(
+    session,
+    appid: int,
+    record: GameRecord | None,
+    payload: dict,
+    sources: list[dict],
+    *,
+    valid_until: float,
+    origin: str = "provider_auto",
+) -> None:
+    """Publish one validated snapshot under the caller's catalog lock and transaction.
+
+    The caller handles freshness, review preconditions or worker ownership. No
+    scheduling state, leases, receipts or commits are created here.
+    """
+    payload = Game.model_validate(payload, strict=True).model_dump()
+    game_id = f"steam-{appid}"
+    if (
+        type(appid) is not int
+        or not 0 < appid <= 4294967295
+        or payload["steam_app_id"] != appid
+        or payload["id"] != game_id
+        or payload["metadata_status"] != "provider"
+        or protected_record(record)
+        or record_identity_conflict(record, appid)
+        or type(valid_until) not in (int, float)
+        or not math.isfinite(valid_until)
+        or valid_until <= 0
+    ):
+        raise ValueError("Unsafe normalized identity or ownership")
+    active_ids = _source_ids(appid, sources, origin)
+    existing = {
+        row.provider_id: row
+        for row in session.scalars(
+            select(CatalogSource).where(
+                (CatalogSource.game_id == game_id) | CatalogSource.provider_id.in_(active_ids)
+            )
+        )
+    }
+    if any(row.game_id != game_id for row in existing.values()):
+        raise _SourceConflict("Provider identity cannot be remapped")
+
+    if record is None:
+        record = GameRecord(id=game_id)
+        session.add(record)
+    record.title, record.payload = payload["title"], payload
+    record.metadata_origin = origin
+    record.metadata_valid_until = valid_until
+    record.recommendation_blocked = False
+    session.flush()  # FK target and transactional lexical postings via the ORM hooks.
+    for entry in sources:
+        key = entry["provider_id"]
+        source = existing.pop(key, None)
+        if source is None:
+            source = CatalogSource(provider_id=key, game_id=game_id)
+            session.add(source)
+        source.observed_at = entry["observed_at"]
+        source.content_hash = entry["content_hash"]
+    # Sources describe this exact snapshot. Remove superseded provider contributions.
+    for stale in existing.values():
+        session.delete(stale)
 
 
 class MetadataEnricher:
@@ -116,10 +247,11 @@ class MetadataEnricher:
                         job.attempts, job.last_error = 0, None
                         lock_catalog(session)
                         old_metadata = session.get(GameRecord, f"steam-{app.appid}")
-                        if old_metadata and old_metadata.metadata_origin in {
-                            "igdb_auto",
-                            "provider_auto",
-                        }:
+                        if (
+                            old_metadata
+                            and not protected_record(old_metadata)
+                            and not record_identity_conflict(old_metadata, app.appid)
+                        ):
                             old_metadata.recommendation_blocked = True
                 state.scan_cursor = apps[-1].appid if apps else 0
                 state.scan_due = now + (1 if apps else 600)
@@ -185,11 +317,28 @@ class MetadataEnricher:
                     .with_for_update()
                 )
                 job.lease_token = None
-                record = session.get(GameRecord, f"steam-{appid}")
+                matches = list(
+                    session.scalars(
+                        select(GameRecord)
+                        .where(
+                            (GameRecord.id == f"steam-{appid}")
+                            | (game_appid_text(session) == str(appid))
+                        )
+                        .limit(2)
+                    )
+                )
+                record = matches[0] if matches else None
+                if len(matches) > 1 or record_identity_conflict(record, appid):
+                    job.status, job.last_error, job.available_at = (
+                        "rejected",
+                        "identity_conflict",
+                        now + RETRY_SECONDS,
+                    )
+                    continue
                 if source_hash(app) != expected:
                     job.source_hash, job.status, job.available_at = source_hash(app), "pending", now
                     job.last_error = "discovery_changed"
-                    if record and record.metadata_origin in {"igdb_auto", "provider_auto"}:
+                    if record and not protected_record(record):
                         record.recommendation_blocked = True
                     continue
                 value = results[appid]
@@ -198,14 +347,11 @@ class MetadataEnricher:
                     job.status = "unmatched" if error == "unmatched" else "rejected"
                     job.last_error = error[:48]
                     job.available_at = now + RETRY_SECONDS
-                    if record and record.metadata_origin in {"igdb_auto", "provider_auto"}:
+                    if record and not protected_record(record):
                         record.recommendation_blocked = True
                     continue
                 # Never overwrite curated/operator-imported records with automated data.
-                if record and (
-                    record.metadata_origin not in {"igdb_auto", "provider_auto"}
-                    or record.payload.get("metadata_status") == "curated"
-                ):
+                if protected_record(record):
                     job.status, job.last_error, job.last_success = "preserved", None, now
                     job.available_at = now + self.settings.metadata_refresh_seconds
                     succeeded = True
@@ -215,6 +361,8 @@ class MetadataEnricher:
                     value.get("sources")
                 )
                 source_entries = value.get("sources")
+                if has_multi_source_provenance and provider_id != f"steam-store:{appid}":
+                    raise ValueError("Invalid primary metadata identity")
                 if not has_multi_source_provenance:
                     source_entries = [
                         {
@@ -223,33 +371,6 @@ class MetadataEnricher:
                             "content_hash": value["hash"],
                         }
                     ]
-                valid_sources = all(
-                    isinstance(entry, dict)
-                    and isinstance(entry.get("provider_id"), str)
-                    and 1 <= len(entry["provider_id"]) <= 40
-                    and isinstance(entry.get("observed_at"), str)
-                    and isinstance(entry.get("content_hash"), str)
-                    and len(entry["content_hash"]) == 64
-                    for entry in source_entries
-                )
-                if not valid_sources or len(
-                    {entry["provider_id"] for entry in source_entries}
-                ) != len(source_entries):
-                    raise ValueError("Invalid metadata provenance")
-                conflict = any(
-                    (existing := session.get(CatalogSource, entry["provider_id"])) is not None
-                    and existing.game_id != f"steam-{appid}"
-                    for entry in source_entries
-                )
-                if conflict:
-                    job.status, job.last_error, job.available_at = (
-                        "rejected",
-                        "identity_conflict",
-                        now + RETRY_SECONDS,
-                    )
-                    if record:
-                        record.recommendation_blocked = True
-                    continue
                 if (
                     not has_multi_source_provenance
                     and job.provider_updated is not None
@@ -267,56 +388,25 @@ class MetadataEnricher:
                         now + RETRY_SECONDS,
                     )
                     continue
-                from playmatch.schemas import Game
-
-                payload = Game.model_validate(value["payload"]).model_dump()
-                if (
-                    payload["steam_app_id"] != appid
-                    or payload["id"] != f"steam-{appid}"
-                    or payload["metadata_status"] != "provider"
-                ):
-                    raise ValueError("Unsafe normalized identity")
-                if record is None:
-                    record = GameRecord(
-                        id=payload["id"],
-                        title=payload["title"],
-                        payload=payload,
-                        metadata_origin="provider_auto" if value.get("sources") else "igdb_auto",
+                try:
+                    write_provider_record(
+                        session,
+                        appid,
+                        record,
+                        value["payload"],
+                        source_entries,
+                        valid_until=now + self.settings.metadata_refresh_seconds,
+                        origin="provider_auto" if has_multi_source_provenance else "igdb_auto",
                     )
-                    session.add(record)
-                else:
-                    record.title, record.payload = payload["title"], payload
-                record.metadata_origin = (
-                    "provider_auto" if has_multi_source_provenance else "igdb_auto"
-                )
-                record.metadata_valid_until = now + self.settings.metadata_refresh_seconds
-                record.recommendation_blocked = False
-                session.flush()  # Includes transactional postings via ORM hook.
-                active_source_ids = set()
-                for entry in source_entries:
-                    source_id = entry["provider_id"]
-                    active_source_ids.add(source_id)
-                    source = session.get(CatalogSource, source_id)
-                    if source is None:
-                        session.add(
-                            CatalogSource(
-                                provider_id=source_id,
-                                game_id=record.id,
-                                observed_at=entry["observed_at"],
-                                content_hash=entry["content_hash"],
-                            )
-                        )
-                    else:
-                        source.observed_at = entry["observed_at"]
-                        source.content_hash = entry["content_hash"]
-                # Provenance rows describe the sources in this normalized snapshot.
-                # Remove old provider receipts that no longer contribute to this record.
-                stale_sources = session.scalars(
-                    select(CatalogSource).where(CatalogSource.game_id == record.id)
-                )
-                for stale in stale_sources:
-                    if stale.provider_id not in active_source_ids:
-                        session.delete(stale)
+                except _SourceConflict:
+                    job.status, job.last_error, job.available_at = (
+                        "rejected",
+                        "identity_conflict",
+                        now + RETRY_SECONDS,
+                    )
+                    if record:
+                        record.recommendation_blocked = True
+                    continue
                 if has_multi_source_provenance:
                     # The Steam Store endpoint has no comparable source-modified timestamp.
                     # Do not compare its observation epoch with a legacy IGDB source version.
@@ -326,6 +416,9 @@ class MetadataEnricher:
                 job.last_success, job.status, job.last_error, job.attempts = now, "ready", None, 0
                 job.available_at = now + self.settings.metadata_refresh_seconds
                 succeeded = True
+            # The lease may have expired waiting for the catalog lock or during writes.
+            session.flush()
+            self._owned(state, claim, database_now(session))
             if succeeded:
                 state.last_success = now
             state.lease_token, state.lease_until, state.last_error = None, 0, None
