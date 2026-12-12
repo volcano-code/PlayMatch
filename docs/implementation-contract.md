@@ -247,3 +247,41 @@ quota reservations are never converted into guessed actual calls.
 `python -m playmatch.metadata_worker --health` checks only a recent stored heartbeat,
 never provider availability, and performs no migration or ingestion. See
 [metadata-quality-v09.md](metadata-quality-v09.md).
+
+## v0.9 P1.4 operator metadata review
+
+This increment adds an operator CLI only. There are no public API, OpenAPI or
+TypeScript shape changes. Legacy IGDB bundles and worker `--once` retain their
+own entry points. See [operator instructions](metadata-review-v09.md).
+
+* `collect` takes 1–10 unique Steam AppIDs and either synthetic HTTP fixtures
+  or explicit live Steam Store (optionally RAWG) access. It never opens the
+  catalog. The candidate contains projected provider facts, normalized games,
+  source hashes and field evidence, or per-AppID rejection codes. Its collection
+  counters never enter worker quality or quota accounting.
+* `preview` validates that candidate offline, takes a read-only snapshot of an
+  already migrated database and publishes a new review with the candidate,
+  operator key, target ID, and an ordered plan. Each item binds its Steam identity
+  hash, matching game content, ownership, expiry, blocking and source mappings.
+  Only targeted rows matter. Unrelated catalog edits do not invalidate a plan.
+* `apply` requires the exact review SHA-256 and key. Both files are closed schema
+  version 1, policy `steam-store-rawg-v1`, with distinct kinds
+  `playmatch_metadata_candidate` and `playmatch_metadata_review`. The digest covers
+  every field except the outer `sha256` in compact, sorted-key UTF-8 Python JSON,
+  without ASCII escaping. Duplicate keys and non-finite numbers are invalid.
+  Hashes bind a decision, they do not authenticate a source. Re-derive provider
+  claims from the recorded inputs before any publication. No network calls.
+* Migration 0010 assigns an opaque database target ID, adds targeted lookup
+  indexes and isolates operator receipts from legacy imports. Apply serializes
+  on metadata state, catalog lock, then ordered Steam identities. It never owns
+  a worker claim. Reject a live processing lease on any target, source remaps,
+  stale or contradictory observations, a different target or a changed plan.
+  Provider rejections and missing identities are explicit skips. A wholly
+  rejected batch cannot be applied. Preserve curated and operator-owned games.
+  An identical key and digest returns the existing receipt, even after expiry.
+* Inserted/updated games retain `provider_auto` ownership. Expiry is anchored
+  to observation plus the recorded refresh interval. The same transaction
+  publishes games, source rows, lexical postings, search and catalog revisions
+  and receipt. Existing vector fingerprint checks still govern compatibility.
+  Preserved and unchanged records never refresh expiry. No worker, scheduler,
+  sync cursor or P1.3 quality writes are part of this transaction.

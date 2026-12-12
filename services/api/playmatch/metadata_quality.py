@@ -36,7 +36,7 @@ def _duration(value):
     )
 
 
-def _safe_counts(raw):
+def safe_counts(raw):
     """Keep a closed vocabulary at persistence and again at the public read boundary."""
     raw = raw if isinstance(raw, dict) else {}
     result = {key: _count(raw.get(key)) for key in COUNT_FIELDS}
@@ -81,7 +81,7 @@ def record_quality(database, token: str, observation) -> None:
         raise ValueError("Invalid observation token")
     snapshot = observation.snapshot()
     snapshot = {
-        provider: _safe_counts(counts)
+        provider: safe_counts(counts)
         for provider, counts in snapshot.items()
         if provider in PROVIDERS
     }
@@ -108,7 +108,7 @@ def record_quality(database, token: str, observation) -> None:
             if row is None:
                 session.add(MetadataQualityDaily(day=day, provider=provider, counts=counts))
             else:
-                row.counts = _merge(_safe_counts(row.counts), counts)
+                row.counts = _merge(safe_counts(row.counts), counts)
         # Cleanup happens only while recording a new batch, never from the GET API.
         session.execute(delete(MetadataQualityDaily).where(MetadataQualityDaily.day < first_day))
         session.execute(
@@ -149,7 +149,7 @@ def quality_status(session) -> dict:
     for _, _, provider, raw in rows:
         if provider in PROVIDERS:
             aggregates[provider] = _merge(
-                aggregates.get(provider, _safe_counts({})), _safe_counts(raw)
+                aggregates.get(provider, safe_counts({})), safe_counts(raw)
             )
     providers = []
     for provider, counts in sorted(aggregates.items()):

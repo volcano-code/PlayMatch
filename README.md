@@ -1,6 +1,6 @@
 # PlayMatch
 
-> **当前研发增量：v0.9 P1.3 资料来源质量观测（建立在多数据源 Metadata Engine 上）**。新增各来源实际请求、资料校验结果、字段覆盖及耗时的持久化只读报告。默认离线推荐资料仍为 48 款；真实 Steam/RAWG 上游覆盖仍需单独验收。
+> **当前研发增量为 v0.9 P1.4 多来源资料审核**。操作员可以[采集候选、只读预览、按摘要确认写入](docs/metadata-review-v09.md)。默认推荐目录仍为 48 款。新增验收使用合成 HTTP 响应，真实 Steam/RAWG 采集留待 P1.5。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -28,6 +28,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 | Steam 目录 | 可选全量/增量身份发现、持久游标、失败续传和状态查询 |
 | Metadata Engine | Steam Store 主资料源；可选 RAWG 精确 Steam 链接补充；IGDB 保留为可选 legacy provider；多来源 provenance 与冲突保护 |
 | 资料质量观测 | 按来源区分实际 HTTP 请求与预算预留；30 个 UTC 日期内的资料校验、字段覆盖与耗时；只读页面和持久化去重 |
+| 资料审核 | 单批最多 10 个 AppID，离线核对字段和来源，按审核摘要原子写入与重放回执 |
 | 工程验证 | Alembic、锁定依赖、OpenAPI 检查、Python/前端/Playwright 测试、PostgreSQL 与容器 CI |
 
 ## 数据和产品边界
@@ -155,6 +156,10 @@ RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图�
 
 **配置完成不等于同步成功。** 先执行只读预检，再做一页 Steam 身份同步和一批 Metadata 补全，检查实际 AppID、来源记录、字段证据和拒绝原因。不要把合成容量测试当作真实上游覆盖。
 
+## 操作员资料审核
+
+`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。预览和应用要求数据库已完成迁移 0010。自动 worker 的 `--once` 仍会直接处理一批任务。
+
 ## Steam / Metadata 接入预检
 
 在配置真实凭证前，可以先执行只读预检。它不会请求 Steam、RAWG 或 IGDB，启动 worker 或修改数据库，也不会输出密钥：
@@ -247,6 +252,8 @@ flowchart TD
 - [v0.9 多数据源 Metadata Engine](docs/multi-source-metadata-v09.md)
 - [v0.9 多数据源验收记录](docs/validation-v09-multi-source.md)
 - [v0.9 P1.3 资料质量观测](docs/metadata-quality-v09.md)
+- [v0.9 P1.4 多来源资料审核](docs/metadata-review-v09.md)
+- [v0.9 P1.4 验收记录](docs/validation-v09-p1-4.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 

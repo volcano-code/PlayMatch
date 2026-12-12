@@ -126,13 +126,27 @@ class CatalogLock(Base):
 class CatalogSource(Base):
     __tablename__ = "catalog_sources"
     provider_id: Mapped[str] = mapped_column(String(40), primary_key=True)
-    game_id: Mapped[str] = mapped_column(ForeignKey("games.id"))
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id"), index=True)
     observed_at: Mapped[str] = mapped_column(String(40))
     content_hash: Mapped[str] = mapped_column(String(64))
 
 
 class CatalogImport(Base):
     __tablename__ = "catalog_imports"
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[str] = mapped_column(String(40))
+    report: Mapped[dict] = mapped_column(JSON)
+
+
+class MetadataReviewTarget(Base):
+    __tablename__ = "metadata_review_target"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target_id: Mapped[str] = mapped_column(String(32))
+
+
+class MetadataReviewReceipt(Base):
+    __tablename__ = "metadata_review_receipts"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     content_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[str] = mapped_column(String(40))

@@ -1,0 +1,33 @@
+{
+  "steam_store": {
+    "4100000001": {
+      "success": true,
+      "data": {
+        "steam_appid": 4100000001,
+        "name": "Synthetic Observatory",
+        "type": "game",
+        "platforms": {"windows": true},
+        "short_description": "Synthetic fixture. Restore a mountain observatory together.",
+        "categories": [{"description": "Online Co-op"}],
+        "genres": [{"description": "Puzzle"}],
+        "supported_languages": "English, Simplified Chinese"
+      }
+    },
+    "4100000002": {
+      "success": true,
+      "data": {"steam_appid": 4100000002, "name": "Synthetic Soundtrack", "type": "dlc"}
+    }
+  },
+  "rawg": {
+    "/games": {"results": [{"id": 90001}]},
+    "/games/90001/stores": {
+      "results": [{"url": "https://store.steampowered.com/app/4100000001/"}]
+    },
+    "/games/90001": {
+      "id": 90001,
+      "slug": "synthetic-observatory",
+      "tags": [{"name": "Astronomy"}],
+      "genres": [{"name": "Adventure"}]
+    }
+  }
+}

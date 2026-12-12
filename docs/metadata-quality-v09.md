@@ -59,7 +59,7 @@ uv run python -m playmatch.metadata_worker --health
 
 退出码0表示当前配置允许补全且数据库有近期worker心跳；退出码1表示不满足。不会调用供应商、启动任务、迁移或写数据库。
 Compose的metadata-enrichment profile已使用此检查。心跳正常仍可能处于上游退避状态，供应商真实结果应结合状态与质量观测阅读。
-已有 `--once` 仍会处理并写入一批资料，**不具有dry-run语义**；P1.4预览命令仍是后续工作。
+已有 `--once` 仍会处理并写入一批资料，**不具有dry-run语义**。单批只读预览使用 [P1.4 审核命令](metadata-review-v09.md)。
 
 ## 验证范围
 

@@ -11,6 +11,7 @@ import asyncio
 import html
 import re
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Protocol
@@ -27,7 +28,7 @@ STEAM_APPDETAILS_URL = "https://store.steampowered.com/api/appdetails"
 RAWG_BASE_URL = "https://api.rawg.io/api"
 MAX_RESPONSE_BYTES = 8_000_000
 MAX_APPIDS_PER_BATCH = 10
-_STEAM_APP_PATH = re.compile(r"^/app/([1-9][0-9]*)(?:/[^?#]*)?/?$")
+_STEAM_APP_PATH = re.compile(r"^/app/([1-9][0-9]*)(?:/[a-zA-Z0-9_-]+)?/?$")
 _RAWG_SLUG = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,180}$")
 _BLOCK_TAGS = {"br", "p", "div", "li", "h1", "h2", "h3", "section"}
 
@@ -114,7 +115,7 @@ def plain_text(value: object, limit: int = 6000) -> str:
 
 
 def _steam_id_from_url(value: object) -> int | None:
-    if not isinstance(value, str) or len(value) > 1000:
+    if not isinstance(value, str) or len(value) > 1000 or any(ord(c) <= 32 for c in value):
         return None
     try:
         parsed = urlparse(value)
@@ -122,8 +123,9 @@ def _steam_id_from_url(value: object) -> int | None:
         if (
             parsed.scheme != "https"
             or parsed.hostname != "store.steampowered.com"
-            or parsed.username
-            or parsed.password
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.params
             or parsed.query
             or parsed.fragment
             or parsed.port not in {None, 443}
@@ -136,14 +138,14 @@ def _steam_id_from_url(value: object) -> int | None:
         return None
 
 
-def _rawg_store_ids(result: dict) -> set[int]:
+def _rawg_store_links(result: dict) -> dict[int, str]:
     """Extract Steam AppIDs from either game-list links or /games/{id}/stores rows."""
     rows = result.get("stores")
     if not isinstance(rows, list):
         rows = result.get("results")
     if not isinstance(rows, list):
-        return set()
-    found = set()
+        return {}
+    found = {}
     for item in rows[:30]:
         if not isinstance(item, dict):
             continue
@@ -152,8 +154,23 @@ def _rawg_store_ids(result: dict) -> set[int]:
         url = item.get("url")
         appid = _steam_id_from_url(url)
         if appid is not None and (not store_name or str(store_name).casefold() == "steam"):
-            found.add(appid)
+            found[appid] = url
     return found
+
+
+def _rawg_store_ids(result: dict) -> set[int]:
+    return set(_rawg_store_links(result))
+
+
+def _labels(record: dict, field: str, key: str, limit: int) -> list[str]:
+    rows = record.get(field)
+    if not isinstance(rows, list):
+        return []
+    return [
+        item[key].strip()
+        for item in rows[:limit]
+        if isinstance(item, dict) and isinstance(item.get(key), str) and item[key].strip()
+    ]
 
 
 def _evidence(field: str, label: str, url: str, observed_at: str) -> dict:
@@ -166,6 +183,7 @@ def normalize_steam_app(
     observed_at: str,
     *,
     rawg: dict | None = None,
+    review_facts: Callable[[dict, int], None] | None = None,
 ) -> tuple[dict | None, str | None]:
     if (
         not isinstance(raw, dict)
@@ -189,7 +207,6 @@ def normalize_steam_app(
     if not description:
         return None, "missing_description"
 
-    store_url = f"https://store.steampowered.com/app/{appid}/"
     image_url = raw.get("header_image", "")
     if not isinstance(image_url, str) or len(image_url) > 1000:
         image_url = ""
@@ -211,31 +228,53 @@ def normalize_steam_app(
         except ValueError:
             image_url = ""
 
-    genres_raw = raw.get("genres", [])
-    genres = (
-        [
-            item["description"].strip()
-            for item in genres_raw[:30]
-            if isinstance(item, dict)
-            and isinstance(item.get("description"), str)
-            and item["description"].strip()
-        ]
-        if isinstance(genres_raw, list)
-        else []
-    )
-    categories_raw = raw.get("categories", [])
-    categories = (
-        [
-            item["description"].strip()
-            for item in categories_raw[:60]
-            if isinstance(item, dict)
-            and isinstance(item.get("description"), str)
-            and item["description"].strip()
-        ]
-        if isinstance(categories_raw, list)
-        else []
-    )
+    facts = {
+        "steam_store": {
+            "appid": appid,
+            "type": "game",
+            "name": title,
+            "description": description,
+            "genres": _labels(raw, "genres", "description", 30),
+            "categories": _labels(raw, "categories", "description", 60),
+            "supported_languages": plain_text(
+                raw.get("supported_languages", ""), limit=5000
+            ).casefold(),
+            "platforms": platforms,
+            "image_url": image_url,
+        }
+    }
+    if rawg and rawg.get("_playmatch_verified_steam_appid") == appid:
+        rawg_id, slug = rawg.get("id"), rawg.get("slug")
+        if (
+            type(rawg_id) is int
+            and 0 < rawg_id < 10**19
+            and isinstance(slug, str)
+            and _RAWG_SLUG.fullmatch(slug)
+        ):
+            facts["rawg"] = {
+                "id": rawg_id,
+                "slug": slug,
+                "steam_url": rawg.get("_playmatch_steam_url"),
+                "genres": _labels(rawg, "genres", "name", 30),
+                "tags": _labels(rawg, "tags", "name", 60),
+            }
+    if review_facts is not None:
+        try:
+            review_facts(facts, appid)
+        except ValueError:
+            return None, "invalid_metadata"
+    value = render_steam_facts(facts, observed_at, review=review_facts is not None)
+    if review_facts is not None:
+        value["facts"] = facts
+    return value, None
 
+
+def render_steam_facts(facts: dict, observed_at: str, *, review: bool = False) -> dict:
+    """Derive payload and provenance from already validated provider facts."""
+    steam = facts["steam_store"]
+    appid, title = steam["appid"], steam["name"]
+    genres, categories = steam["genres"], steam["categories"]
+    store_url = f"https://store.steampowered.com/app/{appid}/"
     themes = list(dict.fromkeys([*genres, *categories]))
     evidence = [
         _evidence("metadata", "Steam Store AppDetails 游戏资料", store_url, observed_at),
@@ -244,7 +283,9 @@ def normalize_steam_app(
         _evidence("platforms", "Steam Store 平台字段显示 Windows", store_url, observed_at),
     ]
 
-    language_text = plain_text(raw.get("supported_languages", ""), limit=5000).casefold()
+    if review and genres:
+        evidence.append(_evidence("genres", "Steam Store 游戏类型", store_url, observed_at))
+    language_text = steam["supported_languages"]
     chinese = "verified" if "simplified chinese" in language_text else "unknown"
     if chinese == "verified":
         evidence.append(
@@ -276,17 +317,8 @@ def normalize_steam_app(
         )
 
     sources = []
-    steam_hash = digest(
-        {
-            "appid": appid,
-            "name": title,
-            "description": description,
-            "genres": genres,
-            "categories": categories,
-            "supported_languages": language_text,
-            "platforms": platforms,
-        }
-    )
+    # Keep the source hash compatible with existing worker observations.
+    steam_hash = digest({k: v for k, v in steam.items() if k not in {"type", "image_url"}})
     sources.append(
         {
             "provider_id": f"steam-store:{appid}",
@@ -295,90 +327,61 @@ def normalize_steam_app(
         }
     )
 
-    if rawg and rawg.get("_playmatch_verified_steam_appid") == appid:
-        rawg_id = rawg.get("id")
-        slug = rawg.get("slug")
-        if (
-            type(rawg_id) is int
-            and rawg_id > 0
-            and isinstance(slug, str)
-            and _RAWG_SLUG.fullmatch(slug)
-        ):
-            rawg_url = f"https://rawg.io/games/{slug}"
-            rawg_genres = (
-                [
-                    item["name"].strip()
-                    for item in rawg.get("genres", [])[:30]
-                    if isinstance(item, dict)
-                    and isinstance(item.get("name"), str)
-                    and item["name"].strip()
-                ]
-                if isinstance(rawg.get("genres"), list)
-                else []
-            )
-            rawg_tags = (
-                [
-                    item["name"].strip()
-                    for item in rawg.get("tags", [])[:60]
-                    if isinstance(item, dict)
-                    and isinstance(item.get("name"), str)
-                    and item["name"].strip()
-                ]
-                if isinstance(rawg.get("tags"), list)
-                else []
-            )
-            genres = list(dict.fromkeys([*genres, *rawg_genres]))
-            themes = list(dict.fromkeys([*themes, *rawg_genres, *rawg_tags]))
-            if horror == "unknown" and any(v.casefold() == "horror" for v in rawg_tags):
-                horror = "yes"
-                evidence.append(
-                    _evidence(
-                        "horror",
-                        "RAWG 精确 Steam 身份匹配记录标注 Horror 标签",
-                        rawg_url,
-                        observed_at,
-                    )
+    if rawg := facts.get("rawg"):
+        rawg_id = rawg["id"]
+        rawg_url = f"https://rawg.io/games/{rawg['slug']}"
+        rawg_genres, rawg_tags = rawg["genres"], rawg["tags"]
+        genres = list(dict.fromkeys([*genres, *rawg_genres]))
+        themes = list(dict.fromkeys([*themes, *rawg_genres, *rawg_tags]))
+        if horror == "unknown" and any(v.casefold() == "horror" for v in rawg_tags):
+            horror = "yes"
+            evidence.append(
+                _evidence(
+                    "horror",
+                    "RAWG 精确 Steam 身份匹配记录标注 Horror 标签",
+                    rawg_url,
+                    observed_at,
                 )
-            evidence.extend(
-                [
-                    _evidence(
-                        "themes",
-                        "RAWG 补充类型与标签；已核验 Steam 商店链接身份",
-                        rawg_url,
-                        observed_at,
-                    ),
-                    _evidence(
-                        "metadata",
-                        "RAWG 补充游戏元数据；已核验 Steam 商店链接身份",
-                        rawg_url,
-                        observed_at,
-                    ),
-                ]
             )
-            sources.append(
-                {
-                    "provider_id": f"rawg:{rawg_id}",
-                    "observed_at": observed_at,
-                    "content_hash": digest(
-                        {"id": rawg_id, "genres": rawg_genres, "tags": rawg_tags}
-                    ),
-                }
-            )
-
+        if review and set(rawg_genres).intersection(genres[:30]):
+            evidence.append(_evidence("genres", "RAWG 补充游戏类型", rawg_url, observed_at))
+        evidence.extend(
+            [
+                _evidence(
+                    "themes",
+                    "RAWG 补充类型与标签；已核验 Steam 商店链接身份",
+                    rawg_url,
+                    observed_at,
+                ),
+                _evidence(
+                    "metadata",
+                    "RAWG 补充游戏元数据；已核验 Steam 商店链接身份",
+                    rawg_url,
+                    observed_at,
+                ),
+            ]
+        )
+        sources.append(
+            {
+                "provider_id": f"rawg:{rawg_id}",
+                "observed_at": observed_at,
+                "content_hash": digest({"id": rawg_id, "genres": rawg_genres, "tags": rawg_tags}),
+            }
+        )
     payload = Game.model_validate(
         {
             "id": f"steam-{appid}",
             "steam_app_id": appid,
             "title": title.strip(),
             "title_zh": title.strip(),
-            "description": description,
+            "description": steam["description"],
             "themes": themes[:60],
             "genres": genres[:30],
             "platforms": ["PC"],
             "chinese_support": chinese,
             "coop": coop,
             "horror": horror,
-            "image_url": image_url,
+            "image_url": steam["image_url"],
             "store_url": store_url,
             "evidence": evidence,
             "metadata_status": "provider",
@@ -398,7 +401,7 @@ def normalize_steam_app(
         "updated_at": int(datetime.fromisoformat(observed_at).timestamp() * 1000),
         "hash": digest(semantic),
         "observed_at": observed_at,
-    }, None
+    }
 
 
 class SteamStoreClient:
@@ -567,19 +570,25 @@ class RAWGClient:
             if not isinstance(row, dict):
                 continue
             rawg_id = row.get("id")
-            if type(rawg_id) is not int or rawg_id <= 0:
+            if type(rawg_id) is not int or not 0 < rawg_id < 10**19:
                 continue
             stores = await self._get(f"/games/{rawg_id}/stores", {"page_size": 20})
-            if appid in _rawg_store_ids(stores):
-                matches.append(rawg_id)
+            links = _rawg_store_links(stores)
+            if set(links) == {appid}:
+                matches.append((rawg_id, links[appid]))
+            elif appid in links:
+                self.last_rejection_reason = "ambiguous_mapping"
+                return None
         if len(matches) != 1:
             self.last_rejection_reason = "ambiguous_mapping" if matches else "unmatched"
             return None
-        detail = await self._get(f"/games/{matches[0]}", {})
-        if detail.get("id") != matches[0]:
+        rawg_id, steam_url = matches[0]
+        detail = await self._get(f"/games/{rawg_id}", {})
+        if type(detail.get("id")) is not int or detail["id"] != rawg_id:
             self.last_rejection_reason = "identity_conflict"
             return None
         detail["_playmatch_verified_steam_appid"] = appid
+        detail["_playmatch_steam_url"] = steam_url
         return detail
 
 
@@ -592,7 +601,9 @@ class SteamRawgMetadataProvider:
         rawg_api_key: str = "",
         steam_client: SteamStoreClient | None = None,
         rawg_client: RAWGClient | None = None,
+        review_facts: Callable[[dict, int], None] | None = None,
     ):
+        self.review_facts = review_facts
         self.steam = steam_client or SteamStoreClient()
         self.rawg = rawg_client or (RAWGClient(rawg_api_key) if rawg_api_key else None)
         self._owns_steam = steam_client is None
@@ -652,13 +663,19 @@ class SteamRawgMetadataProvider:
                 continue
             data = entry["data"]
             # Count Steam's own fields before an optional supplement can add any.
-            primary, primary_error = normalize_steam_app(data, appid, observed_at)
+            primary, primary_error = normalize_steam_app(
+                data, appid, observed_at, review_facts=self.review_facts
+            )
             self._record(
                 "steam_store",
                 outcome="rejected" if primary_error else "accepted",
                 reason=primary_error,
                 fields=known_fields(primary["payload"]) if primary else (),
             )
+            if primary_error:
+                self._skip_rawg()
+                output[appid] = {"error": primary_error}
+                continue
             supplement = None
             supplement_error = None
             if self.rawg and self.rawg.configured:
@@ -669,7 +686,13 @@ class SteamRawgMetadataProvider:
                 except ProviderRequestError as error:
                     # RAWG is optional: preserve a valid Steam record when the supplement is unavailable.
                     supplement_error = error.code
-            value, error = normalize_steam_app(data, appid, observed_at, rawg=supplement)
+            value = primary
+            if supplement is not None:
+                enriched, supplement_error = normalize_steam_app(
+                    data, appid, observed_at, rawg=supplement, review_facts=self.review_facts
+                )
+                if enriched is not None:
+                    value = enriched
             if self.rawg and self.rawg.configured:
                 if supplement_error:
                     self._record("rawg", outcome="rejected", reason=supplement_error)
@@ -679,8 +702,6 @@ class SteamRawgMetadataProvider:
                         outcome="rejected",
                         reason=getattr(self.rawg, "last_rejection_reason", None) or "unmatched",
                     )
-                elif error:
-                    self._skip_rawg()
                 elif not any(s["provider_id"].startswith("rawg:") for s in value["sources"]):
                     self._record("rawg", outcome="rejected", reason="invalid_metadata")
                 else:
@@ -700,18 +721,9 @@ class SteamRawgMetadataProvider:
                     self._record("rawg", outcome="accepted", fields=fields)
             elif self.rawg is not None:
                 self._record("rawg", outcome="skipped", reason="not_configured")
-            output[appid] = {"error": error} if error else value
+            output[appid] = value
         return output
 
 
 def _rawg_names(record: dict, key: str, limit: int) -> set[str]:
-    rows = record.get(key)
-    return (
-        {
-            row["name"].strip()
-            for row in rows[:limit]
-            if isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip()
-        }
-        if isinstance(rows, list)
-        else set()
-    )
+    return set(_labels(record, key, "name", limit))
