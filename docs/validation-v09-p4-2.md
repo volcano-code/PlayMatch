@@ -36,3 +36,9 @@
 [修正提交 8a1c7d0](https://github.com/volcano-code/PlayMatch/commit/8a1c7d009f09f560f03285ec0bffba0a463421b5)在源码中显式固定 422 描述，把契约检查提前到 CI 测试阶段之前。退出时停用导航和账户操作，取消仍在读取的用户查询。通知测试通过暂缓退出响应验证过渡状态，并与其余用例分两次启动本机 API，避免重试消耗另一组的注册额度。应用限额保持不变。
 
 本机 Python 3.12.15 和 3.13.5 均通过同一份 32 路径契约检查，另有 190 项后端定向测试通过。Web 类型、Prettier、38 项单测和生产构建通过。两条涉及账户切换的浏览器用例各重复两遍，随后按 CI 分组复跑全部 35 项（4 项通知、31 项其余流程），均关闭重试。最终远端运行链接及结果记录在[草稿 PR #25](https://github.com/volcano-code/PlayMatch/pull/25)。
+
+## 推荐事件流并发复测
+
+提交 `2d44427` 的[PR 复验](https://github.com/volcano-code/PlayMatch/actions/runs/48979315127)通过，但[分支 PostgreSQL 用例](https://github.com/volcano-code/PlayMatch/actions/runs/48979311154)发现事件流可能缺少完成事件。原逻辑先查事件再查状态。若 worker 在两次读取之间提交，API 会用较新的终态结束较早的事件批次。合成用例的错误断言还可能展开临时请求头，已改为仅对比事件名。
+
+[修复 1c85e1c](https://github.com/volcano-code/PlayMatch/commit/1c85e1c0aa313958b6fc96d61aca199e1391af17)用同一条查询读取状态与新增事件，保留已读至末尾时的正常关闭行为。新增确定性测试在轮询读取后用独立连接提交终态。修复前仅收到进度，修复后确认结果和结束事件各按序返回，重放到末尾无重复。SQLite 上 API、持久任务、语义候选和监控共 86 项通过。独立 PostgreSQL 17 上将并发回归与原先失败用例一起连续执行三轮，三轮全部通过。随后复测含新增用例的 142 项子集，也全部通过。
