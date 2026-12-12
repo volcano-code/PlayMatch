@@ -7,12 +7,25 @@ import time
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from playmatch import account_codes
+from playmatch.account_mail import send_account_code, valid_mailbox
 from playmatch.catalog_search import coverage_sql, metadata_page
 from playmatch.catalog_seed import load_catalog
 from playmatch.config import Settings, get_settings
@@ -50,8 +63,11 @@ from playmatch.runs import (
     run_payload,
 )
 from playmatch.schemas import (
+    AccountCode,
+    AccountMessage,
     AlertInput,
     AlertState,
+    Capabilities,
     CatalogCoverage,
     Credentials,
     EnrichmentStatus,
@@ -59,9 +75,12 @@ from playmatch.schemas import (
     Game,
     GameList,
     IndexStatus,
+    MailAddress,
     NotificationItem,
     NotificationList,
     OfferResponse,
+    Registration,
+    ResetConfirmation,
     Run,
     RunCreated,
     RunInput,
@@ -77,6 +96,7 @@ from playmatch.security import (
     VISITOR_COOKIE,
     RateLimiter,
     capability,
+    client_ip,
     digest,
     password_hasher,
     validate_origin,
@@ -216,15 +236,50 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
     app = FastAPI(title="PlayMatch API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.rate_limiter = RateLimiter()
+    app.state.account_sender = send_account_code
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_validation_error(request: Request, exc: RequestValidationError):
+        if request.url.path.startswith("/api/v1/auth/"):
+            # The default detail includes the supplied value, sometimes the full body.
+            errors = exc.errors()
+            field = errors[0]["loc"][-1] if errors and errors[0].get("loc") else None
+            detail = {
+                "email": "请输入有效的邮箱地址。",
+                "password": "密码长度需为 10 至 128 位。",
+                "new_password": "新密码长度需为 10 至 128 位。",
+                "code": "请输入 8 位数字验证码。",
+            }.get(field, "账户信息格式有误，请检查后重试。")
+            return JSONResponse(
+                {"detail": detail},
+                status_code=422,
+                headers={"Cache-Control": "no-store"},
+            )
+        return await request_validation_exception_handler(request, exc)
 
     @app.middleware("http")
     async def guard_requests(request: Request, call_next):
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
-            try:
+        try:
+            if settings.playmatch_env == "production" and request.url.path.startswith("/api/"):
+                client_ip(request)
+            if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
                 validate_origin(request)
-            except HTTPException as error:
-                return JSONResponse({"detail": error.detail}, status_code=error.status_code)
-        response = await call_next(request)
+        except HTTPException as error:
+            return JSONResponse(
+                {"detail": error.detail},
+                status_code=error.status_code,
+                headers={"Cache-Control": "no-store"},
+            )
+        try:
+            response = await call_next(request)
+        except SQLAlchemyError:
+            if not request.url.path.startswith("/api/v1/auth/"):
+                raise
+            return JSONResponse(
+                {"detail": "账户服务暂不可用，请稍后重试。"},
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
         response.headers["X-Content-Type-Options"] = "nosniff"
         if request.url.path.startswith(
             (
@@ -263,7 +318,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             headers={"Cache-Control": "no-store"},
         )
 
-    @app.get("/api/v1/capabilities")
+    @app.get("/api/v1/capabilities", response_model=Capabilities)
     def capabilities(session: Session = Depends(get_db)):
         return {
             "catalog_mode": "mixed"
@@ -276,6 +331,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             else "curated_starter",
             "catalog_count": session.scalar(select(func.count()).select_from(GameRecord)),
             "agent_mode": "llm" if settings.llm_enabled else "rules",
+            "account_email": "configured" if settings.account_email_enabled else "disabled",
             "retrieval_mode": settings.retrieval_mode,
             "embedding_configured": settings.embedding_enabled,
             "catalog_import": "operator_cli",
@@ -321,7 +377,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 "默认 BM25；向量融合需显式配置，实际模式与降级原因见每次任务。",
                 "仅查询 CheapShark US/USD 观测报价，不提供中国区人民币价格。",
                 "版本与地区激活资格未核验的报价不会标记为保证可购买的最低价。",
-                "收藏不自动开启提醒；可明确开启主动查价站内提醒，无后台抓价和邮件发送。",
+                "收藏不自动开启提醒；可明确开启主动查价站内提醒，无后台抓价和价格邮件发送。",
                 "推荐任务持久入队；工作进程中断后在租约到期时接续安全阶段，外部只读调用可能重试。",
             ],
         }
@@ -379,20 +435,26 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
         session: Session = Depends(get_db),
     ):
         game = game_or_404(session, game_id).payload
-        app.state.rate_limiter.check(
-            "offers:" + (request.client.host if request.client else "unknown"), 30
-        )
+        app.state.rate_limiter.check("offers:" + client_ip(request), 30)
         async with CheapSharkClient() as provider:
             result = await provider.get_offers(game["steam_app_id"], country)
         return OfferResponse.model_validate({"game_id": game_id, **result})
 
-    @app.post("/api/v1/auth/register", response_model=User, status_code=201)
+    validation_response = {422: {"model": AccountMessage}}
+    code_responses = {
+        **validation_response,
+        429: {"model": AccountMessage},
+        503: {"model": AccountMessage},
+    }
+    confirmation_responses = {**code_responses, 400: {"model": AccountMessage}}
+
+    @app.post(
+        "/api/v1/auth/register", response_model=User, status_code=201, responses=validation_response
+    )
     def register(
-        body: Credentials, request: Request, response: Response, session: Session = Depends(get_db)
+        body: Registration, request: Request, response: Response, session: Session = Depends(get_db)
     ):
-        app.state.rate_limiter.check(
-            "register:" + (request.client.host if request.client else "unknown"), 8
-        )
+        app.state.rate_limiter.check("register:" + client_ip(request), 8)
         user = UserRecord(
             id=str(uuid4()),
             email=body.email,
@@ -401,31 +463,138 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
         )
         session.add(user)
         try:
-            session.commit()
+            session.flush()
+            set_session(response, session, user.id, settings)
         except IntegrityError as error:
             session.rollback()
             raise HTTPException(409, "该邮箱已注册") from error
-        set_session(response, session, user.id, settings)
-        return {"id": user.id, "email": user.email}
+        return user
 
-    @app.post("/api/v1/auth/login", response_model=User)
+    @app.post("/api/v1/auth/login", response_model=User, responses=validation_response)
     def login(
         body: Credentials, request: Request, response: Response, session: Session = Depends(get_db)
     ):
-        app.state.rate_limiter.check(
-            "login:" + (request.client.host if request.client else "unknown"), 15
-        )
+        app.state.rate_limiter.check("login:" + client_ip(request), 15)
         user = session.scalar(select(UserRecord).where(UserRecord.email == body.email))
         matched = verify_password(user.password_hash if user else DUMMY_HASH, body.password)
         if not user or not matched:
             raise HTTPException(401, "邮箱或密码错误")
+        # A concurrent reset must either invalidate this new session or win
+        # before issuance. Do not create a session using an obsolete hash.
+        locked = session.execute(
+            update(UserRecord)
+            .where(UserRecord.id == user.id, UserRecord.password_hash == user.password_hash)
+            .values(email_verified=UserRecord.email_verified)
+        )
+        if locked.rowcount != 1:
+            raise HTTPException(401, "邮箱或密码错误")
+        session.refresh(user)
         previous = request.cookies.get(SESSION_COOKIE)
         if previous:
             session.execute(
                 delete(SessionRecord).where(SessionRecord.token_hash == digest(previous))
             )
         set_session(response, session, user.id, settings)
-        return {"id": user.id, "email": user.email}
+        return user
+
+    def account_limit(request, purpose, email, *, sending):
+        if not settings.account_email_enabled:
+            raise HTTPException(503, "账户邮件服务尚未启用。")
+        limiter = app.state.rate_limiter
+        action = "send" if sending else "confirm"
+        prefix = f"account-{purpose}-{action}:"
+        limiter.check(prefix + "ip:" + client_ip(request), 8 if sending else 20)
+        key = prefix + "address:" + digest(email)
+        if sending:
+            limiter.check(key, 1, account_codes.COOLDOWN)
+            limiter.check(key + ":hour", 6, 3600)
+        else:
+            limiter.check(key, 15, 600)
+
+    @app.post(
+        "/api/v1/auth/email-verification/request",
+        status_code=202,
+        response_model=AccountMessage,
+        responses=code_responses,
+    )
+    def request_verification(
+        request: Request, tasks: BackgroundTasks, session: Session = Depends(get_db)
+    ):
+        user = require_user(request, session)
+        if not valid_mailbox(user.email):
+            raise HTTPException(422, "该账户邮箱格式暂不支持验证。")
+        account_limit(request, "verify", user.email, sending=True)
+        if not user.email_verified:
+            tasks.add_task(
+                account_codes.deliver,
+                app.state,
+                user.email,
+                "verify",
+                digest(request.cookies[SESSION_COOKIE]),
+            )
+        # Request-scoped dependencies outlive background tasks. Release the
+        # authentication connection before opening another one for issuance.
+        session.rollback()
+        return {"detail": "若邮箱尚未验证，请查收验证码，10 分钟内有效。"}
+
+    @app.post(
+        "/api/v1/auth/email-verification/confirm",
+        response_model=User,
+        responses=confirmation_responses,
+    )
+    def confirm_verification(
+        body: AccountCode, request: Request, session: Session = Depends(get_db)
+    ):
+        user = require_user(request, session)
+        account_limit(request, "verify", user.email, sending=False)
+        email, user_id = user.email, user.id
+        session.rollback()  # Release the authentication read before taking the write lock.
+        if not account_codes.confirm(
+            app.state,
+            email,
+            "verify",
+            body.code,
+            session_hash=digest(request.cookies[SESSION_COOKIE]),
+        ):
+            raise HTTPException(400, "验证码无效或已过期，请检查后重试。")
+        return {"id": user_id, "email": email, "email_verified": True}
+
+    @app.post(
+        "/api/v1/auth/password-reset/request",
+        status_code=202,
+        response_model=AccountMessage,
+        responses=code_responses,
+    )
+    def request_password_reset(body: MailAddress, request: Request, tasks: BackgroundTasks):
+        account_limit(request, "reset", body.email, sending=True)
+        tasks.add_task(account_codes.deliver, app.state, body.email, "reset")
+        return {"detail": "如果该邮箱已注册，请查收重置验证码，10 分钟内有效。"}
+
+    @app.post(
+        "/api/v1/auth/password-reset/confirm", status_code=204, responses=confirmation_responses
+    )
+    def confirm_password_reset(
+        body: ResetConfirmation,
+        request: Request,
+        response: Response,
+        session: Session = Depends(get_db),
+    ):
+        account_limit(request, "reset", body.email, sending=False)
+        current = optional_user(request, session)
+        clear_cookie = current is not None and current.email == body.email
+        session.rollback()
+        if not account_codes.confirm(
+            app.state, body.email, "reset", body.code, new_password=body.new_password
+        ):
+            raise HTTPException(400, "验证码无效或已过期，请检查后重试。")
+        if clear_cookie:
+            response.delete_cookie(
+                SESSION_COOKIE,
+                path="/",
+                httponly=True,
+                secure=settings.cookie_secure,
+                samesite="lax",
+            )
 
     @app.post("/api/v1/auth/logout", status_code=204)
     def logout(request: Request, response: Response, session: Session = Depends(get_db)):
@@ -440,7 +609,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
     @app.get("/api/v1/auth/me", response_model=User)
     def me(request: Request, session: Session = Depends(get_db)):
         user = require_user(request, session)
-        return {"id": user.id, "email": user.email}
+        return user
 
     @app.post("/api/v1/runs", response_model=RunCreated, status_code=202)
     def create_run(
@@ -501,9 +670,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 raise HTTPException(409, "相同幂等键已用于不同请求")
             return created(existing)
         app.state.rate_limiter.check("run:" + scope, 12)
-        app.state.rate_limiter.check(
-            "run-ip:" + (request.client.host if request.client else "unknown"), 40
-        )
+        app.state.rate_limiter.check("run-ip:" + client_ip(request), 40)
         if (
             session.scalar(
                 select(func.count())

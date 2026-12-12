@@ -7,6 +7,8 @@ from urllib.parse import urlparse
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from playmatch.account_mail import valid_mailbox
+
 
 def valid_public_origin(value: str) -> bool:
     if not re.fullmatch(r"https://[a-z0-9.-]+(?::[1-9][0-9]{0,4})?", value):
@@ -37,6 +39,15 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     playmatch_env: Literal["local", "production"] = "local"
+    playmatch_proxy_secret: SecretStr = SecretStr("")
+    account_email_enabled: bool = False
+    account_code_secret: SecretStr = SecretStr("")
+    smtp_host: str = ""
+    smtp_port: int = Field(default=465, ge=1, le=65535)
+    smtp_security: Literal["ssl", "starttls"] = "ssl"
+    smtp_username: str = Field(default="", repr=False)
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = Field(default="", repr=False)
     database_url: str = Field(default="sqlite:///./.state/playmatch.db", repr=False)
     allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cookie_secure: bool = False
@@ -79,6 +90,31 @@ class Settings(BaseSettings):
     retrieval_candidate_limit: int = Field(default=256, ge=32, le=512)
 
     @model_validator(mode="after")
+    def account_settings(self) -> Self:
+        proxy = self.playmatch_proxy_secret.get_secret_value()
+        key = self.account_code_secret.get_secret_value()
+        credential = self.smtp_password.get_secret_value()
+        if proxy and not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", proxy):
+            raise ValueError("Invalid internal proxy secret")
+        if self.account_email_enabled and (
+            not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", key)
+            or not _valid_hostname(self.smtp_host.lower())
+            or not valid_mailbox(self.smtp_from)
+            or not self.smtp_username.strip()
+            or not credential.strip()
+            or not self.smtp_username.isascii()
+            or not credential.isascii()
+            or not self.smtp_username.isprintable()
+            or not credential.isprintable()
+            or key in {proxy, credential}
+            or proxy == credential
+        ):
+            raise ValueError(
+                "Account email requires an independent code key and valid TLS SMTP settings"
+            )
+        return self
+
+    @model_validator(mode="after")
     def production_requirements(self) -> Self:
         if self.playmatch_env == "local":
             return self
@@ -96,6 +132,12 @@ class Settings(BaseSettings):
         db = urlparse(self.database_url)
         if not _valid_hostname(db.hostname or "") or db.port == 0:
             raise ValueError("Invalid database host or port")
+        if db.password in {
+            self.playmatch_proxy_secret.get_secret_value(),
+            self.account_code_secret.get_secret_value(),
+            self.smtp_password.get_secret_value(),
+        }:
+            raise ValueError("Use separate service credentials")
         return self
 
     @property

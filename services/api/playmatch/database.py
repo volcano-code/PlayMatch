@@ -19,7 +19,7 @@ class Database:
         kwargs = (
             {"connect_args": {"check_same_thread": False}} if parsed.drivername == "sqlite" else {}
         )
-        self.engine = create_engine(parsed, pool_pre_ping=True, **kwargs)
+        self.engine = create_engine(parsed, pool_pre_ping=True, hide_parameters=True, **kwargs)
         if parsed.drivername == "sqlite":
 
             @event.listens_for(self.engine, "connect")

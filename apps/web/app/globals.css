@@ -215,6 +215,24 @@ a {
   align-items: center;
   gap: 8px;
 }
+.account-email {
+  display: grid;
+  gap: 1px;
+  justify-items: end;
+  font-size: 12px;
+  padding: 3px 0;
+  color: var(--purple);
+}
+.account-email > :last-child {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.account-email:hover > :last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .user-email {
   color: var(--muted);
   max-width: 130px;
@@ -1356,6 +1374,64 @@ a {
 .stack-form > .button {
   margin-top: 6px;
 }
+.auth-password {
+  position: relative;
+}
+.auth-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--mint);
+  font-size: 12px;
+  padding: 5px 0;
+}
+.auth-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-password .auth-link {
+  position: absolute;
+  right: 0;
+  top: -5px;
+}
+.account-address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+.account-address svg {
+  flex-shrink: 0;
+  color: var(--mint);
+}
+.account-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin: 7px 0;
+}
+.account-code-row input {
+  min-width: 0;
+  letter-spacing: 0.18em;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.account-code-row input::placeholder {
+  font-size: 13px;
+  letter-spacing: normal;
+}
+.account-code-row button {
+  min-width: 108px;
+  padding: 10px;
+  color: var(--mint);
+  font-size: 12px;
+}
+.account-note {
+  font-size: 12px;
+  line-height: 1.7;
+}
 .fine-print {
   display: flex;
   align-items: flex-start;
@@ -2133,6 +2209,14 @@ a {
   .login-button > svg {
     display: none;
   }
+  .account-email {
+    padding: 7px;
+  }
+  .account-email svg {
+    width: 18px;
+    height: 18px;
+  }
+  .account-email > :last-child > span,
   .user-email {
     display: none;
   }
@@ -2524,6 +2608,14 @@ a {
   .modal-inner {
     padding: 21px;
   }
+  .account-code-row input {
+    letter-spacing: 0.09em;
+    padding: 10px;
+  }
+  .account-code-row button {
+    min-width: 96px;
+    padding: 8px;
+  }
   .modal-heading h2 {
     font-size: 18px;
   }
@@ -2611,6 +2703,15 @@ a {
   }
   .watch-art-button {
     width: 35%;
+  }
+}
+@media (max-width: 384px) {
+  .header-inner {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .brand-icon {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

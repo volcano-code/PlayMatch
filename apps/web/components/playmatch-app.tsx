@@ -17,6 +17,8 @@ import {
   Leaf,
   LoaderCircle,
   LogOut,
+  Mail,
+  MailCheck,
   Search,
   ShieldCheck,
   Sparkles,
@@ -156,6 +158,7 @@ export function PlayMatchApp() {
       }
     }
     if (priorUser.current !== undefined && priorUser.current !== id) {
+      setAuthOpen(false);
       setActiveRun(null);
       try {
         sessionStorage.removeItem(RUN_REFERENCE_KEY);
@@ -521,9 +524,19 @@ export function PlayMatchApp() {
           <div className="header-account">
             {me.data ? (
               <>
-                <span className="user-email" title={me.data.email}>
-                  {me.data.email.split("@")[0]}
-                </span>
+                <button
+                  className="account-email"
+                  onClick={() => setAuthOpen(true)}
+                  title={me.data.email}
+                  aria-label={me.data.email_verified ? "邮箱已验证" : "验证邮箱"}
+                  aria-haspopup="dialog"
+                >
+                  <span className="user-email">{me.data.email.split("@")[0]}</span>
+                  <span className={me.data.email_verified ? "mint" : ""}>
+                    {me.data.email_verified ? <MailCheck size={14} /> : <Mail size={14} />}
+                    <span>{me.data.email_verified ? "邮箱已验证" : "验证邮箱"}</span>
+                  </span>
+                </button>
                 <button className="icon-button" onClick={logout} aria-label="退出登录">
                   <LogOut size={17} />
                 </button>
@@ -1166,8 +1179,10 @@ export function PlayMatchApp() {
       />
       <AuthDialog
         open={authOpen}
+        user={me.data}
+        mailStatus={capabilities.isError ? undefined : capabilities.data?.account_email}
         onClose={() => setAuthOpen(false)}
-        onSuccess={() => setToast({ text: "已登录，可以收藏游戏和保存喜好了。" })}
+        onSuccess={(text) => setToast({ text })}
       />
     </div>
   );

@@ -8,10 +8,11 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-SCHEMA_VERSION = "0012"
+SCHEMA_VERSION = "0013"
 
 
 class Base(DeclarativeBase):
@@ -23,7 +24,20 @@ class UserRecord(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[str] = mapped_column(String(40))
+
+
+class AccountChallenge(Base):
+    __tablename__ = "account_challenges"
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    purpose: Mapped[str] = mapped_column(String(8), primary_key=True)
+    nonce: Mapped[str] = mapped_column(String(32))
+    code_mac: Mapped[str] = mapped_column(String(64))
+    issued_at: Mapped[float] = mapped_column(Float)
+    guesses_left: Mapped[int] = mapped_column(Integer)
 
 
 class SessionRecord(Base):

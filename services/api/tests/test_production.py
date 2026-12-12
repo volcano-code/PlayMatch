@@ -18,6 +18,7 @@ with patch.object(sys, "path", [str(ROOT), *sys.path]):
     from scripts import check_production as preflight
 
 PASSWORD = "test-only-credential_".ljust(32, "x")
+PROXY = "gateway-fixture_".ljust(32, "x")
 AUTHORITY = "play.example.test:8443"
 RUNTIME = {
     "PLAYMATCH_ENV": "production",
@@ -126,7 +127,11 @@ def stack(tmp_path):
         "name": "playmatch-production",
         "volumes": {"postgres-data": {"name": "playmatch-production_postgres-data"}},
         "services": {
-            **{name: {"environment": RUNTIME.copy()} for name in ("api", *WORKERS)},
+            **{name: {"environment": RUNTIME.copy()} for name in WORKERS},
+            "api": {
+                "environment": {**RUNTIME, "PLAYMATCH_PROXY_SECRET": PROXY},
+                "command": ["uvicorn", "--no-proxy-headers"],
+            },
             "db": {
                 "environment": {"POSTGRES_PASSWORD": PASSWORD, "POSTGRES_DB": "playmatch"},
                 "volumes": [
@@ -137,12 +142,20 @@ def stack(tmp_path):
                     }
                 ],
             },
-            "web": {"environment": {"API_INTERNAL_URL": "http://api:8000"}},
+            "web": {
+                "environment": {
+                    "API_INTERNAL_URL": "http://api:8000",
+                    "PLAYMATCH_PROXY_SECRET": PROXY,
+                }
+            },
             "gateway": {
                 "ports": [
                     {"host_ip": "127.0.0.1", "target": 443, "published": "8443", "protocol": "tcp"}
                 ],
-                "environment": {"PLAYMATCH_PUBLIC_AUTHORITY": AUTHORITY},
+                "environment": {
+                    "PLAYMATCH_PUBLIC_AUTHORITY": AUTHORITY,
+                    "PLAYMATCH_PROXY_SECRET": PROXY,
+                },
                 "volumes": volumes,
             },
         },
@@ -218,6 +231,13 @@ def test_preflight_checks_all_profiles_and_only_reports_verified_facts(
     ("service", "key", "value"),
     [
         ("api", "COOKIE_SECURE", "false"),
+        ("api", "PLAYMATCH_PROXY_SECRET", ""),
+        ("web", "PLAYMATCH_PROXY_SECRET", PROXY + "x"),
+        ("gateway", "PLAYMATCH_PROXY_SECRET", PASSWORD),
+        ("api", "ACCOUNT_EMAIL_ENABLED", "true"),
+        ("worker", "SMTP_PASSWORD", PASSWORD),
+        ("gateway", "ACCOUNT_CODE_SECRET", PROXY),
+        ("catalog-sync", "PLAYMATCH_PROXY_SECRET", PROXY),
         ("worker", "RUN_EXECUTION_MODE", "embedded"),
         ("catalog-sync", "PLAYMATCH_ENV", "local"),
         ("metadata-enrichment", "DATABASE_URL", RUNTIME["DATABASE_URL"] + "_different"),

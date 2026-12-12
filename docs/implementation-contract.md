@@ -397,3 +397,25 @@ No public HTTP contract changes or new database migration are required.
 - PostgreSQL backups remain private. Verify archive integrity and restore only
   into a new database. No automatic cutover or overwrite. A successful local
   drill cannot establish deployment, off-site retention, RPO, RTO or uptime.
+
+## v0.9 P4.2 account email and client limits
+
+- Preserve login for existing accounts and the local, mail-disabled default.
+  User includes email_verified (false on migration/registration). Capabilities
+  includes account_email, disabled or configured. Configuration never asserts
+  actual delivery. Price notifications remain in-app only.
+- POST /api/v1/auth/email-verification/request (no payload) and /confirm
+  ({code}) require the current session. Confirmation returns User.
+  POST /api/v1/auth/password-reset/request ({email}) and /confirm
+  ({email,code,new_password}) work without login. Requests return 202 {detail}
+  regardless of reset account existence. Reset confirmation returns 204, revokes
+  all of that user's sessions and challenges and never signs the browser in.
+  Verification is explicit, separate from recovery. Both features require opt-in.
+- Accept only eight ASCII digits in the request body, ten minutes, one use,
+  five guesses per code. Throttle by client and account. Store only keyed
+  digests bound to account, purpose and issue. Exclude challenges from backups.
+  Never expose secrets or codes via production APIs, links, analytics or logs.
+  No external mail in tests. 0013 upgrades existing accounts as unverified.
+- In the single-host overlay, replace client-supplied forwarding headers,
+  authenticate gateway attribution at Web and API and count each client IP
+  separately. Local API uses the direct peer. No change to public probe access.

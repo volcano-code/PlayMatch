@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from playmatch.account_mail import valid_mailbox
+
 
 class Evidence(BaseModel):
     label: str
@@ -157,7 +159,7 @@ class Run(BaseModel):
 
 class Credentials(BaseModel):
     email: str = Field(min_length=3, max_length=254)
-    password: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=10, max_length=128, repr=False)
 
     @field_validator("email")
     @classmethod
@@ -168,9 +170,45 @@ class Credentials(BaseModel):
         return value
 
 
+class MailAddress(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def single_mailbox(cls, value: str) -> str:
+        if not valid_mailbox(value.strip(" ")):
+            raise ValueError("请输入有效邮箱地址")
+        return value.strip(" ").lower()
+
+
+class Registration(MailAddress):
+    password: str = Field(min_length=10, max_length=128, repr=False)
+
+
+class AccountCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(pattern=r"^[0-9]{8}$", repr=False)
+
+
+class ResetConfirmation(MailAddress, AccountCode):
+    new_password: str = Field(min_length=10, max_length=128, repr=False)
+
+
+class Capabilities(BaseModel):
+    # Preserve all existing capability sections on the wire.
+    model_config = ConfigDict(extra="allow")
+    account_email: Literal["disabled", "configured"]
+
+
+class AccountMessage(BaseModel):
+    detail: str
+
+
 class User(BaseModel):
     id: str
     email: str
+    email_verified: bool
 
 
 class WatchInput(BaseModel):
