@@ -1,7 +1,7 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Evidence(BaseModel):
@@ -105,6 +105,14 @@ class Recommendation(BaseModel):
 
 
 class RunInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    parent_run_id: str | None = Field(
+        default=None, pattern=r"^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$"
+    )
+    release_player_count: bool = Field(default=False, strict=True)
+    rerank: bool = Field(default=False, strict=True)
+    personalize: bool = Field(default=False, strict=True)
     query: str = Field(min_length=2, max_length=2000)
     country: Literal["US", "CN"] = "US"
     budget_minor: int | None = Field(default=None, ge=0, le=1_000_000)
@@ -117,6 +125,14 @@ class RunInput(BaseModel):
         if len(value) < 2:
             raise ValueError("请至少输入两个字符描述想玩的游戏")
         return value
+
+    @model_validator(mode="after")
+    def valid_followup(self):
+        if self.parent_run_id and len(self.query) > 300:
+            raise ValueError("补充条件最多 300 个字符")
+        if self.release_player_count and not self.parent_run_id:
+            raise ValueError("需要指定上一次推荐")
+        return self
 
 
 class RunCreated(BaseModel):

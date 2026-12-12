@@ -1,0 +1,2041 @@
+{
+  "schema_version": 1,
+  "dataset_sha256": "a8020480f86c039137e9a9a1a8391e6bdd04dfe22aeb406c46829cc312e9bc56",
+  "catalog_sha256": "20a335f6081514026fe56608b59dc993e94d5fae31f62d1431116c819fef6eec",
+  "catalog_size": 48,
+  "label_origin": "coding_agent_provisional",
+  "independent_human_review": false,
+  "network": "blocked",
+  "personalization": false,
+  "quality_gate": "hard_constraints_only",
+  "limitations": [
+    "Provisional partial labels. Unjudged games are not negatives.",
+    "No independent recall, nDCG, satisfaction or production latency estimate.",
+    "32 candidates over 48 games exercises truncation on a small release."
+  ],
+  "model": {
+    "name": "Xenova/bge-small-zh-v1.5",
+    "revision": "75c43b069aac4d136ba6bc1122f995fedcfd2781",
+    "artifact": "model_quantized.onnx",
+    "document_embeddings": 48,
+    "min_score": 0.65
+  },
+  "arms": {
+    "full_bm25": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 256,
+      "max_candidates": 48,
+      "candidate_hit_count": 32,
+      "query_embeddings": 0,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-367520",
+          "steam-383870"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1145360"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-753640",
+          "steam-1366540",
+          "steam-275850"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-323190",
+          "steam-1086940",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-504230",
+          "steam-1086940",
+          "steam-323190",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-1055540",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-653530",
+          "steam-753640",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-1446780",
+          "steam-548430",
+          "steam-1245620",
+          "steam-367520"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1426210"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "full_bm25_rerank": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 256,
+      "max_candidates": 48,
+      "candidate_hit_count": 32,
+      "query_embeddings": 0,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-367520"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1145360"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-753640",
+          "steam-1366540",
+          "steam-275850"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-323190",
+          "steam-1086940",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-504230",
+          "steam-1086940",
+          "steam-323190",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-1055540",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-653530",
+          "steam-753640",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-548430",
+          "steam-1446780",
+          "steam-1245620",
+          "steam-1145360"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1426210"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "bounded_bm25": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 32,
+      "max_candidates": 32,
+      "candidate_hit_count": 32,
+      "query_embeddings": 0,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-289070"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1336490"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-1366540",
+          "steam-753640",
+          "steam-457140"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-1086940",
+          "steam-323190",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-323190",
+          "steam-504230",
+          "steam-1086940",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-457140",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-753640",
+          "steam-653530",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-1446780",
+          "steam-1245620",
+          "steam-548430",
+          "steam-367520"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-1245620",
+          "steam-548430",
+          "steam-728880"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "bounded_bm25_rerank": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 32,
+      "max_candidates": 32,
+      "candidate_hit_count": 32,
+      "query_embeddings": 0,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-1135690"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1336490"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-1366540",
+          "steam-753640",
+          "steam-457140"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-1086940",
+          "steam-323190",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-323190",
+          "steam-504230",
+          "steam-1086940",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-384190",
+          "steam-1055540"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-753640",
+          "steam-653530",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-1446780",
+          "steam-548430",
+          "steam-1245620",
+          "steam-1145360"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1245620"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "full_indexed_hybrid": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 256,
+      "max_candidates": 48,
+      "candidate_hit_count": 32,
+      "query_embeddings": 40,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-367520",
+          "steam-383870"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1145360"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-753640",
+          "steam-1366540",
+          "steam-275850"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-323190",
+          "steam-1086940",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-504230",
+          "steam-1086940",
+          "steam-323190",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-1055540",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-653530",
+          "steam-753640",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-1446780",
+          "steam-548430",
+          "steam-1245620",
+          "steam-367520"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1426210"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "full_indexed_hybrid_rerank": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 256,
+      "max_candidates": 48,
+      "candidate_hit_count": 32,
+      "query_embeddings": 40,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-367520"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1086940",
+          "steam-1145360",
+          "steam-1245620"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-753640",
+          "steam-1366540",
+          "steam-275850"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-323190",
+          "steam-1086940",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-1092790",
+          "steam-526870",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-504230",
+          "steam-1086940",
+          "steam-323190",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-1055540",
+          "steam-413150",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-653530",
+          "steam-753640",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-548430",
+          "steam-1446780",
+          "steam-1145360",
+          "steam-1245620"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1426210"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "bounded_indexed_hybrid": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 32,
+      "max_candidates": 32,
+      "candidate_hit_count": 32,
+      "query_embeddings": 38,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-289070"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1245620",
+          "steam-1086940",
+          "steam-1336490"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-1366540",
+          "steam-753640",
+          "steam-457140"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-1086940",
+          "steam-323190",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-526870",
+          "steam-1092790",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-323190",
+          "steam-504230",
+          "steam-1086940",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-457140",
+          "steam-384190"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-753640",
+          "steam-653530",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-1446780",
+          "steam-1245620",
+          "steam-548430",
+          "steam-367520"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-1245620",
+          "steam-548430",
+          "steam-728880"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    },
+    "bounded_indexed_hybrid_rerank": {
+      "cases": 40,
+      "positive_labeled_cases": 32,
+      "hit_at_1_count": 32,
+      "hit_at_5_count": 32,
+      "mrr_at_5": 1.0,
+      "hard_violation_cases": 0,
+      "slices": {
+        "discovery": {
+          "cases": 24,
+          "hit_at_5_count": 24
+        },
+        "alias": {
+          "cases": 8,
+          "hit_at_5_count": 8
+        }
+      },
+      "candidate_limit": 32,
+      "max_candidates": 32,
+      "candidate_hit_count": 32,
+      "query_embeddings": 38,
+      "violations": {},
+      "ranked_ids": {
+        "discovery-01": [
+          "steam-1086940",
+          "steam-1245620",
+          "steam-632470",
+          "steam-383870",
+          "steam-1135690"
+        ],
+        "discovery-02": [
+          "steam-1245620",
+          "steam-1145360",
+          "steam-1446780",
+          "steam-504230",
+          "steam-367520"
+        ],
+        "discovery-03": [
+          "steam-1446780",
+          "steam-105600",
+          "steam-632360",
+          "steam-892970",
+          "steam-264710"
+        ],
+        "discovery-04": [
+          "steam-1142710",
+          "steam-813780",
+          "steam-1086940",
+          "steam-1245620",
+          "steam-1145360"
+        ],
+        "discovery-05": [
+          "steam-281990",
+          "steam-548430",
+          "steam-1366540",
+          "steam-753640",
+          "steam-457140"
+        ],
+        "discovery-06": [
+          "steam-289070",
+          "steam-255710",
+          "steam-1086940",
+          "steam-323190",
+          "steam-813780"
+        ],
+        "discovery-07": [
+          "steam-813780",
+          "steam-1142710",
+          "steam-1158310",
+          "steam-281990",
+          "steam-1336490"
+        ],
+        "discovery-08": [
+          "steam-1158310",
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-457140"
+        ],
+        "discovery-09": [
+          "steam-255710",
+          "steam-289070",
+          "steam-323190",
+          "steam-281990",
+          "steam-620"
+        ],
+        "discovery-10": [
+          "steam-457140",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-322330"
+        ],
+        "discovery-11": [
+          "steam-1366540",
+          "steam-427520",
+          "steam-275850",
+          "steam-526870",
+          "steam-548430"
+        ],
+        "discovery-12": [
+          "steam-1336490",
+          "steam-1142710",
+          "steam-275850",
+          "steam-548430",
+          "steam-646570"
+        ],
+        "discovery-13": [
+          "steam-653530",
+          "steam-1677770",
+          "steam-1091500",
+          "steam-1562430",
+          "steam-632470"
+        ],
+        "discovery-14": [
+          "steam-1677770",
+          "steam-653530",
+          "steam-264710",
+          "steam-548430",
+          "steam-383870"
+        ],
+        "discovery-15": [
+          "steam-257510",
+          "steam-620",
+          "steam-1092790",
+          "steam-526870",
+          "steam-736260"
+        ],
+        "discovery-16": [
+          "steam-736260",
+          "steam-323190",
+          "steam-504230",
+          "steam-1086940",
+          "steam-620"
+        ],
+        "discovery-17": [
+          "steam-1135690",
+          "steam-632470",
+          "steam-1086940",
+          "steam-383870",
+          "steam-1426210"
+        ],
+        "discovery-18": [
+          "steam-1455840",
+          "steam-383870",
+          "steam-753640",
+          "steam-1135690"
+        ],
+        "discovery-19": [
+          "steam-1055540",
+          "steam-504230"
+        ],
+        "discovery-20": [
+          "steam-972660",
+          "steam-1868140",
+          "steam-413150",
+          "steam-384190",
+          "steam-1055540"
+        ],
+        "discovery-21": [
+          "steam-1562430",
+          "steam-2379780",
+          "steam-753640",
+          "steam-653530",
+          "steam-632470"
+        ],
+        "discovery-22": [
+          "steam-1092790",
+          "steam-620",
+          "steam-257510",
+          "steam-736260",
+          "steam-1135690"
+        ],
+        "discovery-23": [
+          "steam-632360",
+          "steam-548430",
+          "steam-1446780",
+          "steam-1245620",
+          "steam-1145360"
+        ],
+        "discovery-24": [
+          "steam-322330",
+          "steam-294100",
+          "steam-1336490",
+          "steam-264710",
+          "steam-457140"
+        ],
+        "alias-01": [
+          "steam-1086940"
+        ],
+        "alias-02": [
+          "steam-1245620"
+        ],
+        "alias-03": [
+          "steam-1446780"
+        ],
+        "alias-04": [
+          "steam-1142710"
+        ],
+        "alias-05": [
+          "steam-289070"
+        ],
+        "alias-06": [
+          "steam-813780"
+        ],
+        "alias-07": [
+          "steam-1158310"
+        ],
+        "alias-08": [
+          "steam-632360"
+        ],
+        "constraint-01": [
+          "steam-281990",
+          "steam-548430",
+          "steam-457140",
+          "steam-1366540",
+          "steam-1562430"
+        ],
+        "constraint-02": [
+          "steam-1446780",
+          "steam-632360",
+          "steam-548430",
+          "steam-728880",
+          "steam-1245620"
+        ],
+        "constraint-03": [
+          "steam-972660"
+        ],
+        "constraint-04": [],
+        "constraint-05": [],
+        "constraint-06": [
+          "steam-1868140",
+          "steam-413150",
+          "steam-972660",
+          "steam-427520",
+          "steam-289070"
+        ],
+        "constraint-07": [
+          "steam-2379780",
+          "steam-646570",
+          "steam-281990",
+          "steam-1092790",
+          "steam-1455840"
+        ],
+        "constraint-08": [
+          "steam-281990",
+          "steam-457140",
+          "steam-548430",
+          "steam-1366540"
+        ]
+      }
+    }
+  }
+}

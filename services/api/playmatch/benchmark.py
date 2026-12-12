@@ -105,6 +105,60 @@ def validate_dataset(raw: dict, catalog: list[dict]) -> Dataset:
     return dataset
 
 
+def score_case(case: Case, output: dict) -> dict:
+    ranked = [row["game"] for row in output["results"]]
+    ids = [game["id"] for game in ranked]
+    violations = []
+    if len(ids) != len(set(ids)):
+        violations.append("duplicate_result")
+    if case.expect_empty and ids:
+        violations.append("expected_empty")
+    for game in ranked:
+        if game["id"] in case.forbidden_ids:
+            violations.append("excluded_game")
+        if set(case.excluded_themes) & set(game["themes"]):
+            violations.append("excluded_theme")
+        for field, expected in case.required_fields.items():
+            if game[field] != expected:
+                violations.append(f"{field}_violation")
+    ranks = [i + 1 for i, game in enumerate(ids) if game in case.relevant_ids]
+    return {
+        "id": case.id,
+        "kind": case.kind,
+        "family": case.family,
+        "ranked_ids": ids,
+        "hit_at_1": bool(ranks and min(ranks) == 1) if case.relevant_ids else None,
+        "hit_at_5": bool(ranks) if case.relevant_ids else None,
+        "reciprocal_rank_at_5": 1 / min(ranks) if ranks else 0.0,
+        "hard_violations": violations,
+    }
+
+
+def summarize_cases(results: list[dict]) -> dict:
+    labeled = [r for r in results if r["hit_at_5"] is not None]
+    slices = {}
+    for kind in ("discovery", "alias"):
+        subset = [r for r in labeled if r["kind"] == kind]
+        slices[kind] = {
+            "cases": len(subset),
+            "hit_at_5_count": sum(r["hit_at_5"] for r in subset),
+        }
+    return {
+        "summary": {
+            "cases": len(results),
+            "positive_labeled_cases": len(labeled),
+            "hit_at_1_count": sum(r["hit_at_1"] for r in labeled),
+            "hit_at_5_count": sum(r["hit_at_5"] for r in labeled),
+            "mrr_at_5": sum(r["reciprocal_rank_at_5"] for r in labeled) / len(labeled)
+            if labeled
+            else None,
+            "hard_violation_cases": sum(bool(r["hard_violations"]) for r in results),
+            "slices": slices,
+        },
+        "cases": results,
+    }
+
+
 def evaluate(raw: dict, catalog: list[dict]) -> dict:
     dataset = validate_dataset(raw, catalog)
     reports = {}
@@ -145,56 +199,8 @@ def evaluate(raw: dict, catalog: list[dict]) -> dict:
                         ],
                     }
                 )
-                ranked = [row["game"] for row in output["results"]]
-                ids = [game["id"] for game in ranked]
-                violations = []
-                if len(ids) != len(set(ids)):
-                    violations.append("duplicate_result")
-                if case.expect_empty and ids:
-                    violations.append("expected_empty")
-                for game in ranked:
-                    if game["id"] in case.forbidden_ids:
-                        violations.append("excluded_game")
-                    if set(case.excluded_themes) & set(game["themes"]):
-                        violations.append("excluded_theme")
-                    for field, expected in case.required_fields.items():
-                        if game[field] != expected:
-                            violations.append(f"{field}_violation")
-                ranks = [i + 1 for i, game in enumerate(ids) if game in case.relevant_ids]
-                results.append(
-                    {
-                        "id": case.id,
-                        "kind": case.kind,
-                        "family": case.family,
-                        "ranked_ids": ids,
-                        "hit_at_1": bool(ranks and min(ranks) == 1) if case.relevant_ids else None,
-                        "hit_at_5": bool(ranks) if case.relevant_ids else None,
-                        "reciprocal_rank_at_5": 1 / min(ranks) if ranks else 0.0,
-                        "hard_violations": violations,
-                    }
-                )
-            labeled = [r for r in results if r["hit_at_5"] is not None]
-            slices = {}
-            for kind in ("discovery", "alias"):
-                subset = [r for r in labeled if r["kind"] == kind]
-                slices[kind] = {
-                    "cases": len(subset),
-                    "hit_at_5_count": sum(r["hit_at_5"] for r in subset),
-                }
-            reports[mode] = {
-                "summary": {
-                    "cases": len(results),
-                    "positive_labeled_cases": len(labeled),
-                    "hit_at_1_count": sum(r["hit_at_1"] for r in labeled),
-                    "hit_at_5_count": sum(r["hit_at_5"] for r in labeled),
-                    "mrr_at_5": sum(r["reciprocal_rank_at_5"] for r in labeled) / len(labeled)
-                    if labeled
-                    else None,
-                    "hard_violation_cases": sum(bool(r["hard_violations"]) for r in results),
-                    "slices": slices,
-                },
-                "cases": results,
-            }
+                results.append(score_case(case, output))
+            reports[mode] = summarize_cases(results)
     return {
         "schema_version": 1,
         "dataset": dataset.name,

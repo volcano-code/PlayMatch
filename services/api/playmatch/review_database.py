@@ -70,7 +70,7 @@ def catalog_session(database_url, *, write=False):
                 conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             try:
                 if session.scalars(text("SELECT version_num FROM alembic_version")).all() != [
-                    "0010"
+                    "0011"
                 ]:
                     raise ReviewError("migration_required")
                 target = session.get(MetadataReviewTarget, 1)

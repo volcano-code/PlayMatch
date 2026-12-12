@@ -312,3 +312,33 @@ manifest excluding target_id, with the random migration ID used as a nonce.
 This binds the manifest to the review. Sample verification reads the
 persisted receipt and target records offline. Operator approval remains explicit.
 No public HTTP contract changes or new database migration are required.
+
+## v0.9 P2 recommendation experiments
+
+* POST /api/v1/runs adds optional parent_run_id, release_player_count,
+  rerank and personalize. Boolean switches are strict and default to false.
+  Keep the original body hash for plain requests. Personalization requires
+  authentication. A continuation is a distinct durable run with a new key.
+  Authorize access to its completed or partial parent with the same account
+  or anonymous X-Run-Token. Never persist the supplied capability.
+* Continuations accept 2–300 characters, at most four turns including the root.
+  Inherit country, budget, owned-game policy, existing requirements and excluded
+  topics from the server snapshot. Do not accept client history or silently
+  remove restrictions. Only an explicit release_player_count can drop a
+  previously specified group size. It cannot remove a co-op requirement.
+  A new root starts independently. No automatic retries or price checks on
+  clarification display. Run.query remains the current turn.
+* Run.intent reports turn, clarification (question and options, or null),
+  reranker (off or evidence_v1), personalized (actual use) and rerank_pool_size.
+  Rank up to 32 eligible results after hard filtering, return at most five for
+  budget checks. Exclude profile data from model inputs, events and checkpoints.
+  Preserve legacy retrieval and feedback scoring when both switches are off.
+* indexed_hybrid with a catalog above the SQL payload cap can merge the
+  lexical and exact semantic ID lists before loading bounded game payloads.
+  candidate_source=sql_semantic_rrf identifies that path. With no eligible
+  rows after hard filters, query_embedded=false and retrieval=hard_filter_only
+  distinguish skipping the embedding request from an actual semantic scan. The existing 5,000
+  document bound and operator opt-in remain. On an unusable snapshot fall back
+  to SQL and BM25 with a partial result. Migration 0011 binds the active
+  snapshot to the search revision and checksum manifest. Earlier snapshots
+  require reactivation for large catalogs. No new public model endpoints.

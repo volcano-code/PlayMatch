@@ -187,8 +187,8 @@ export function MetadataEnrichmentPanel() {
               : "尚无"}
           </p>
           <p>
-            大目录先用 SQL 词项索引召回最多 {state.data.retrieval_candidate_limit}{" "}
-            款，再排序与约束核验；不是全库向量检索。
+            默认 BM25 模式下，大目录先用 SQL 词项索引召回最多 {state.data.retrieval_candidate_limit}{" "}
+            款，再排序并核验条件。这种模式不是全库向量检索。
           </p>
           <p>简介保留供应商原文；字段缺失不靠模型猜测。过期或冲突的自动资料不进入推荐。</p>
           <p>
