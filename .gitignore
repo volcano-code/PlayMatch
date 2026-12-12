@@ -40,3 +40,10 @@ build/
 # Personal reviewer exports (including browser-numbered duplicates)
 PlayMatch-[AB]-draft*.json
 PlayMatch-[AB]-report*.json
+
+# Operator artifacts
+production.env
+playmatch-backup.json
+playmatch-backup.dump
+*.crt
+*.pfx

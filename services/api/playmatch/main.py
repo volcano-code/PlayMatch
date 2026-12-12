@@ -39,6 +39,7 @@ from playmatch.notifications import (
     lock_alerts,
     record_observation,
 )
+from playmatch.operations import observe
 from playmatch.providers.cheapshark import CheapSharkClient
 from playmatch.run_queue import RunQueue, database_now, lock_queue
 from playmatch.runs import (
@@ -244,6 +245,23 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             "version": "0.1.0",
             "catalog_count": session.scalar(select(func.count()).select_from(GameRecord)),
         }
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz():
+        snapshot = observe(app.state)
+        return JSONResponse(
+            snapshot.readiness(),
+            status_code=200 if snapshot.ready else 503,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(
+            observe(app.state, detailed=True).prometheus(),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/v1/capabilities")
     def capabilities(session: Session = Depends(get_db)):

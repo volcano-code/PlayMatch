@@ -17,6 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from playmatch.config import Settings
 from playmatch.database import Database
 from playmatch.notifications import NotificationOutbox
+from playmatch.operations import HEARTBEAT_TTL, WorkerHeartbeat
 from playmatch.run_queue import Claim, RunQueue
 from playmatch.runs import execute_claim
 
@@ -33,7 +34,17 @@ def child(settings_dict: dict, claim: Claim):
         database.close()
 
 
-def supervise(database, settings, claim, stop: threading.Event):
+def _publish(heartbeat):
+    if heartbeat is not None:
+        try:
+            if heartbeat.pulse():
+                HEALTH_PATH.touch(mode=0o600, exist_ok=True)
+        except (SQLAlchemyError, OSError):
+            # An observability write must never skip or abandon a claimed job.
+            logger.warning("worker_heartbeat_unavailable")
+
+
+def supervise(database, settings, claim, stop: threading.Event, *, heartbeat=None):
     queue = RunQueue(database, settings)
     process = multiprocessing.get_context("spawn").Process(
         target=child, args=(settings.model_dump(), claim)
@@ -43,13 +54,13 @@ def supervise(database, settings, claim, stop: threading.Event):
         process.start()
         while process.is_alive():
             process.join(timeout=0.25)
-            HEALTH_PATH.touch(mode=0o600, exist_ok=True)
             if (
                 stop.is_set()
                 or time.monotonic() - started >= claim.remaining
                 or not queue.is_owned(claim)
             ):
                 break
+            _publish(heartbeat)
     finally:
         if process.pid is not None:
             if process.is_alive():
@@ -76,7 +87,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.health:
         try:
-            return int(time.time() - HEALTH_PATH.stat().st_mtime > 30)
+            return int(not 0 <= time.time() - HEALTH_PATH.stat().st_mtime <= HEARTBEAT_TTL)
         except OSError:
             return 1
     settings = Settings()
@@ -86,14 +97,15 @@ def main() -> int:
         signal.signal(sig, lambda *_: stop.set())
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     queue = RunQueue(database, settings)
+    heartbeat = None if args.once else WorkerHeartbeat(database)
     try:
         while not stop.is_set():
             try:
                 NotificationOutbox(database).process_one()
                 claim = queue.claim()
-                HEALTH_PATH.touch(mode=0o600, exist_ok=True)
+                _publish(heartbeat)
                 if claim:
-                    supervise(database, settings, claim, stop)
+                    supervise(database, settings, claim, stop, heartbeat=heartbeat)
                 elif not args.once:
                     stop.wait(settings.run_poll_seconds)
                 if args.once:
@@ -104,11 +116,16 @@ def main() -> int:
                     return 2
                 stop.wait(min(5, settings.run_poll_seconds * 4))
     finally:
+        if heartbeat is not None:
+            try:
+                heartbeat.close()
+            except SQLAlchemyError:
+                logger.warning("worker_heartbeat_cleanup_unavailable")
+            try:
+                HEALTH_PATH.unlink(missing_ok=True)
+            except OSError:
+                pass
         database.close()
-        try:
-            HEALTH_PATH.unlink(missing_ok=True)
-        except OSError:
-            pass
     return 0
 
 

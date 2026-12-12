@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import NullPool
 
 from playmatch import catalog_search  # noqa: F401 -- register transactional posting events
-from playmatch.models import CatalogLock, EnrichmentState, MetadataReviewTarget, SearchRevision
+from playmatch.models import (
+    SCHEMA_VERSION,
+    CatalogLock,
+    EnrichmentState,
+    MetadataReviewTarget,
+    SearchRevision,
+)
 from playmatch.review_bundle import ReviewError
 
 
@@ -70,7 +76,7 @@ def catalog_session(database_url, *, write=False):
                 conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             try:
                 if session.scalars(text("SELECT version_num FROM alembic_version")).all() != [
-                    "0011"
+                    SCHEMA_VERSION
                 ]:
                     raise ReviewError("migration_required")
                 target = session.get(MetadataReviewTarget, 1)

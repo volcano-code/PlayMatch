@@ -1,5 +1,7 @@
 # PlayMatch
 
+> **v0.9 P4.1 提供单机 HTTPS 部署和恢复演练。** 见[启动与预检](docs/operations-v09.md)、[监控](docs/monitoring-v09.md)和[备份恢复](docs/backup-v09.md)。默认仍仅在本机使用，尚未部署公网。
+
 > **v0.9 P3 已冻结新题集并完成八组离线测量。** 双人盲评表可离线使用，目前尚无真人评分结论。见[评审流程与复现命令](docs/evaluation-p3.md)。默认仍使用 BM25 和 48 款目录，支持[四轮追问与可选排序](docs/recommendation-p2.md)。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
@@ -40,7 +42,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 - **价格只覆盖当前已接通的 US/USD CheapShark 观测报价。** 报价不保证版本、激活地区或结算资格等价，也不保证最低可购价；没有证据时保留未知，不将美元换算成国区人民币售价。
 - **价格提醒不是持续监控。** 用户需要明确开启一次性规则并主动点击“查价并检查提醒”；目前没有后台持续轮询或外部邮件投递。
 - **真实上游需要部署后验收。** Steam Store AppDetails 是未文档化的 best-effort 商店接口，不是官方 Web API；RAWG 需要自行申请 API Key，且必须遵循其当前计划、署名和使用条款。HTTP fixture、合成数据和容量测试不代表已经抓取真实全库或证明上游持续可用。
-- **不是生产 SLA 声明。** 公开部署仍需自行完成 HTTPS、限流、邮箱验证/找回、备份恢复演练、监控和持续运行验收。
+- **公开部署尚待验收。** 目标主机仍需证书与续期、入口限流、邮箱验证与找回、异地备份、恢复演练、告警和持续运行验收。
 
 ## 快速启动
 
@@ -64,7 +66,7 @@ docker compose ps
 docker compose down
 ```
 
-本地开发默认密码仅用于本地体验。部署到可访问网络前，请在服务端配置强随机 `POSTGRES_PASSWORD`、正确的 `ALLOWED_ORIGINS`，并按 HTTPS 设置 `COOKIE_SECURE=true`。
+本地开发默认密码仅用于本地体验。部署时请使用[单机 HTTPS 叠加配置](docs/operations-v09.md)和独立环境文件。
 
 ### 本地开发（SQLite）
 
@@ -158,7 +160,7 @@ RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图�
 
 ## 操作员资料审核
 
-`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。本版预览和应用要求数据库已完成迁移 0011。自动 worker 的 `--once` 仍会直接处理一批任务。
+`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。本版预览和应用要求数据库已完成迁移 0012。自动 worker 的 `--once` 仍会直接处理一批任务。
 
 ## Steam / Metadata 接入预检
 
@@ -260,6 +262,8 @@ flowchart TD
 - [v0.9 P2 验收记录](docs/validation-v09-p2.md)
 - [v0.9 P3 离线测量与双人盲评](docs/evaluation-p3.md)
 - [v0.9 P3 验收记录](docs/validation-v09-p3.md)
+- [v0.9 P4.1 单机 HTTPS](docs/operations-v09.md) · [内部监控](docs/monitoring-v09.md) · [数据库恢复](docs/backup-v09.md)
+- [v0.9 P4.1 验收记录](docs/validation-v09-p4-1.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
@@ -271,6 +275,6 @@ v0.9 已完成多来源资料小样本和推荐引擎实验，正在进行独立
 2. **P1 真实数据验收**：Steam Store 小样本已验收。RAWG 精确链接补充另需密钥和使用许可；IGDB 仅作为可选 provider。
 3. **P2 推荐引擎升级**：已在原开发集上对照 BM25、向量融合与证据重排，并测试多轮条件继承和偏好排序。尚无独立质量提升证据。
 4. **P3 独立评测**已覆盖新查询划分、硬约束违规、延迟与用量。收齐两份人工评分后可计算全目录 Recall、MRR 和 nDCG。
-5. **P4 产品化**：完善地区价格覆盖、监控、备份恢复、账号找回与生产部署。
+5. **P4 产品化**已支持单机 HTTPS、worker 就绪检查和备份恢复。后续推进账号验证与找回、目标环境运营验收和地区价格覆盖。
 
 不把计划、合成测试、开发挑战集或未配置的供应商能力写成已交付成果。
