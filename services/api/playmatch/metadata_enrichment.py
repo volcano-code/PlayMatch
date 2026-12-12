@@ -4,6 +4,7 @@ One batch per database, no network transaction, source fencing, and atomic
 metadata + lexical-index writes. Provider-specific network work stays outside transactions.
 """
 
+import asyncio
 import logging
 import math
 import re
@@ -31,6 +32,7 @@ from playmatch.run_queue import database_now
 from playmatch.schemas import Game
 
 LEASE_SECONDS = 90
+LOOKUP_TIMEOUT_SECONDS = LEASE_SECONDS - 15  # Leave time to publish or enter backoff.
 REQUEST_RESERVATION = 6  # Upper bound incl. existing IGDB token/retry path, not actual calls.
 RETRY_SECONDS = 86400
 
@@ -199,7 +201,15 @@ def write_provider_record(
 class MetadataEnricher:
     def __init__(self, database, settings, client):
         self.database, self.settings, self.client = database, settings, client
-        self.request_reservation = getattr(client, "request_reservation", REQUEST_RESERVATION)
+        per_app = getattr(client, "request_units_per_app", None)
+        self.reserve_per_app = per_app is not None
+        self.request_reservation = (
+            per_app
+            if self.reserve_per_app
+            else getattr(client, "request_reservation", REQUEST_RESERVATION)
+        )
+        if type(self.request_reservation) is not int or self.request_reservation <= 0:
+            raise ValueError("Invalid metadata request reservation")
 
     def claim(self) -> EnrichmentClaim | None:
         if not self.settings.metadata_enrichment_enabled or not self.settings.metadata_configured:
@@ -261,28 +271,34 @@ class MetadataEnricher:
             day = int(now // 86400)
             if day != state.request_day:
                 state.request_day, state.reserved_requests = day, 0
-            if (
-                state.reserved_requests + self.request_reservation
-                > self.settings.metadata_daily_requests
-            ):
+                if state.last_error == "daily_budget_exhausted":
+                    state.last_error = None
+            remaining = self.settings.metadata_daily_requests - state.reserved_requests
+            if remaining < self.request_reservation:
                 state.next_request_at, state.last_error = (
                     (day + 1) * 86400,
                     "daily_budget_exhausted",
                 )
                 return None
-            # Skip max-attempt cooldown until due; a new window can retry, never hot-loop.
+            # Sequential AppDetails calls are budgeted per AppID. IGDB uses a
+            # single fixed batch reservation including authentication and retries.
+            limit = self.settings.metadata_batch_size
+            if self.reserve_per_app:
+                limit = min(limit, remaining // self.request_reservation)
             jobs = list(
                 session.scalars(
                     select(EnrichmentJob)
                     .where(EnrichmentJob.available_at <= now)
                     .order_by(EnrichmentJob.available_at, EnrichmentJob.appid)
-                    .limit(self.settings.metadata_batch_size)
+                    .limit(limit)
                 )
             )
             if not jobs:
                 return None
             state.lease_token, state.lease_until = token_hex(24), now + LEASE_SECONDS
-            state.reserved_requests += self.request_reservation
+            state.reserved_requests += self.request_reservation * (
+                len(jobs) if self.reserve_per_app else 1
+            )
             state.next_request_at = now + 2
             identities = []
             for job in jobs:
@@ -457,6 +473,8 @@ class MetadataEnricher:
             state.lease_token, state.lease_until, state.last_error = None, 0, code
 
     async def tick(self) -> bool:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + LOOKUP_TIMEOUT_SECONDS
         claim = self.claim()
         if claim is None:
             return False
@@ -466,10 +484,16 @@ class MetadataEnricher:
             observe(observation)
         try:
             appids = [i for i, _ in claim.identities]
-            if hasattr(self.client, "lookup_batch"):
-                results = await self.client.lookup_batch(appids)
-            else:
-                results = await lookup_batch(self.client, appids)
+            if loop.time() >= deadline:
+                raise TimeoutError
+            # One deadline for the entire batch, including inter-request pacing.
+            async with asyncio.timeout_at(deadline):
+                if hasattr(self.client, "lookup_batch"):
+                    results = await self.client.lookup_batch(appids)
+                else:
+                    results = await lookup_batch(self.client, appids)
+            if loop.time() >= deadline:
+                raise TimeoutError
             self.apply(claim, results)
         except EnrichmentLeaseLost:
             return True

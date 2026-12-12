@@ -1,9 +1,15 @@
+import os
+from contextlib import closing
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from playmatch.config import Settings
+from playmatch.database import Database
 from playmatch.main import create_app
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
 
 def game(
@@ -60,3 +66,33 @@ def settings(tmp_path: Path):
 def client(settings, catalog):
     with TestClient(create_app(settings, catalog=catalog)) as client:
         yield client
+
+
+@pytest.fixture
+def review_database_url(tmp_path):
+    """Give each metadata review or worker test an isolated schema or SQLite file."""
+    url = os.getenv("METADATA_REVIEW_TEST_DATABASE_URL")
+    if not url:
+        yield f"sqlite:///{tmp_path / 'review.sqlite'}"
+        return
+    if os.getenv("PLAYMATCH_ALLOW_DISPOSABLE_DB") != "yes":
+        raise RuntimeError("Explicit disposable database permission required")
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "postgresql":
+        raise RuntimeError("Expected a PostgreSQL test URL")
+    schema = "pm_review_" + uuid4().hex
+    with closing(Database(url)) as admin:
+        with admin.engine.begin() as connection:
+            connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+        try:
+            yield parsed.update_query_dict({"options": "-csearch_path=" + schema})
+        finally:
+            with admin.engine.begin() as connection:
+                connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+
+
+@pytest.fixture
+def review_db(review_database_url):
+    with closing(Database(review_database_url)) as db:
+        db.migrate()
+        yield db

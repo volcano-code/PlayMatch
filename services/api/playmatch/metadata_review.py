@@ -99,7 +99,8 @@ def _classify(item, app, games, sources, duplicate):
     return "updated", "new_observation", False
 
 
-def _item_plan(session, item, app, duplicate, seconds, *, write):
+def review_state(session, item, app, *, write=False):
+    """Resolve the AppID, including legacy aliases, and every affected source."""
     appid = item["appid"]
     game_id = f"steam-{appid}"
     new_ids = {s["provider_id"] for s in item.get("sources", [])}
@@ -118,6 +119,23 @@ def _item_plan(session, item, app, duplicate, seconds, *, write):
         .order_by(CatalogSource.provider_id)
     )
     sources = list(session.scalars(query.with_for_update() if write else query))
+    return (
+        games,
+        sources,
+        {
+            "source_hash": source_hash(app) if app else None,
+            "game_count": len(games),
+            "games_sha256": digest([_game_state(g) for g in games]),
+            "source_count": len(sources),
+            "sources_sha256": digest([[s.game_id, _source_state(s)] for s in sources]),
+        },
+    )
+
+
+def _item_plan(session, item, app, duplicate, seconds, *, write):
+    appid = item["appid"]
+    new_ids = {s["provider_id"] for s in item.get("sources", [])}
+    games, sources, preconditions = review_state(session, item, app, write=write)
     action, reason, blocking = _classify(item, app, games, sources, duplicate)
     current = games[0].payload if games else {}
     changed, removed, added, dropped = [], [], [], []
@@ -149,13 +167,7 @@ def _item_plan(session, item, app, duplicate, seconds, *, write):
         "added_sources": added,
         "removed_sources": dropped,
         "valid_until": valid_until,
-        "preconditions": {
-            "source_hash": source_hash(app) if app else None,
-            "game_count": len(games),
-            "games_sha256": digest([_game_state(g) for g in games]),
-            "source_count": len(sources),
-            "sources_sha256": digest([[s.game_id, _source_state(s)] for s in sources]),
-        },
+        "preconditions": preconditions,
     }
 
 

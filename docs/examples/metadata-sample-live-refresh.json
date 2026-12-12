@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "kind": "playmatch_metadata_sample",
+  "mode": "live",
+  "official_sync": false,
+  "review_sha256": "d524a760a245677cee7a1a2fcd047449d4816772f7d09e9037e0aff7ec9b4fd8",
+  "applied_at": "2026-12-12T09:00:26.101005+00:00",
+  "input_count": 5,
+  "preparation_requests": 1,
+  "featured_sha256": "7ebf4df4a6171b69bf67fdee57a72dee4ecd9dbd92a7d96745370abd20470fbf",
+  "http_attempts": [
+    {
+      "provider": "steam_store",
+      "appid": 620,
+      "status": 200,
+      "encoding": "identity",
+      "response_bytes": 28282,
+      "body_sha256": "0eb6e637529d98f0a0980cf512aac69dfd42bddbec8f91ef4a1559349594c6a6"
+    },
+    {
+      "provider": "steam_store",
+      "appid": 413150,
+      "status": 200,
+      "encoding": "identity",
+      "response_bytes": 23341,
+      "body_sha256": "8d93b5819b599133fbf615c6866d381deff88dbe8aa74b085489c5f14ec09cea"
+    },
+    {
+      "provider": "steam_store",
+      "appid": 2694490,
+      "status": 200,
+      "encoding": "identity",
+      "response_bytes": 36168,
+      "body_sha256": "4cb4190462c11eba06fb564c8351cebef7d3492f8fb8ca837081c6aaee6ed147"
+    },
+    {
+      "provider": "steam_store",
+      "appid": 4745300,
+      "status": 200,
+      "encoding": "identity",
+      "response_bytes": 26328,
+      "body_sha256": "96924c80eb075cff7751189fa012e15dae0430b1607647784f2097f79761d18b"
+    },
+    {
+      "provider": "steam_store",
+      "appid": 5478190,
+      "status": 200,
+      "encoding": "identity",
+      "response_bytes": 20470,
+      "body_sha256": "314536da20e8576297c1169ac6d8a3c176b40a44fbacc370695edc5390ed07c1"
+    }
+  ],
+  "providers": {
+    "steam_store": {
+      "requests": 5,
+      "succeeded": 5,
+      "failed": 0,
+      "auth_requests": 0,
+      "duration_ms_total": 1993.3397540589795,
+      "duration_ms_max": 648.4756240388379,
+      "accepted": 5,
+      "rejected": 0,
+      "skipped": 0,
+      "reasons": {},
+      "fields": {
+        "chinese_support": 4,
+        "coop": 3,
+        "description": 5,
+        "genres": 5,
+        "horror": 0,
+        "platforms": 5,
+        "themes": 5
+      }
+    }
+  },
+  "catalog": {
+    "inserted": 0,
+    "updated": 3,
+    "preserved": 2,
+    "unchanged": 0,
+    "rejected": 0
+  },
+  "items": [
+    {
+      "appid": 620,
+      "identity_source": "curated_release",
+      "name_matches": true,
+      "action": "preserved",
+      "reason": "protected_record",
+      "observed_at": "2026-12-12T08:57:42.754511+00:00",
+      "valid_until": null,
+      "known_fields": [
+        "chinese_support",
+        "coop",
+        "description",
+        "genres",
+        "platforms",
+        "themes"
+      ],
+      "verified_posting_count": 36,
+      "evidence_fields": [
+        "chinese_support",
+        "coop",
+        "description",
+        "genres",
+        "metadata",
+        "platforms",
+        "themes"
+      ]
+    },
+    {
+      "appid": 413150,
+      "identity_source": "curated_release",
+      "name_matches": true,
+      "action": "preserved",
+      "reason": "protected_record",
+      "observed_at": "2026-12-12T08:57:43.090880+00:00",
+      "valid_until": null,
+      "known_fields": [
+        "chinese_support",
+        "coop",
+        "description",
+        "genres",
+        "platforms",
+        "themes"
+      ],
+      "verified_posting_count": 41,
+      "evidence_fields": [
+        "chinese_support",
+        "coop",
+        "description",
+        "genres",
+        "metadata",
+        "platforms",
+        "themes"
+      ]
+    },
+    {
+      "appid": 2694490,
+      "identity_source": "steam_store_featured",
+      "name_matches": true,
+      "action": "updated",
+      "reason": "new_observation",
+      "observed_at": "2026-12-12T08:57:43.641619+00:00",
+      "valid_until": "2026-12-19T08:57:43.641619+00:00",
+      "known_fields": [
+        "coop",
+        "description",
+        "genres",
+        "platforms",
+        "themes"
+      ],
+      "verified_posting_count": 289,
+      "evidence_fields": [
+        "coop",
+        "description",
+        "genres",
+        "metadata",
+        "platforms",
+        "themes"
+      ]
+    },
+    {
+      "appid": 4745300,
+      "identity_source": "steam_store_featured",
+      "name_matches": true,
+      "action": "updated",
+      "reason": "new_observation",
+      "observed_at": "2026-12-12T08:57:44.044897+00:00",
+      "valid_until": "2026-12-19T08:57:44.044897+00:00",
+      "known_fields": [
+        "chinese_support",
+        "description",
+        "genres",
+        "platforms",
+        "themes"
+      ],
+      "verified_posting_count": 282,
+      "evidence_fields": [
+        "chinese_support",
+        "description",
+        "genres",
+        "metadata",
+        "platforms",
+        "themes"
+      ]
+    },
+    {
+      "appid": 5478190,
+      "identity_source": "steam_store_featured",
+      "name_matches": true,
+      "action": "updated",
+      "reason": "new_observation",
+      "observed_at": "2026-12-12T08:57:44.589233+00:00",
+      "valid_until": "2026-12-19T08:57:44.589233+00:00",
+      "known_fields": [
+        "chinese_support",
+        "description",
+        "genres",
+        "platforms",
+        "themes"
+      ],
+      "verified_posting_count": 81,
+      "evidence_fields": [
+        "chinese_support",
+        "description",
+        "genres",
+        "metadata",
+        "platforms",
+        "themes"
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from playmatch.catalog_import import digest
+from playmatch.metadata_http import audit_hooks
 from playmatch.metadata_observation import REASON_CODES, MetadataObservation, reason_code
 from playmatch.providers.cheapshark import ProviderRequestError
 from playmatch.providers.metadata_sources import (
@@ -143,6 +144,9 @@ def _fixture_transport(fixture: dict) -> httpx.MockTransport:
     def respond(request: httpx.Request) -> httpx.Response:
         if request.url.host == "store.steampowered.com":
             body = fixture["steam_store"]
+            if isinstance(body, dict):
+                key = request.url.params["appids"]
+                body = {key: body[key]} if key in body else {}
         elif request.url.host == "api.rawg.io":
             body = fixture["rawg"].get(request.url.path.removeprefix("/api"), 404)
         else:
@@ -155,7 +159,11 @@ def _fixture_transport(fixture: dict) -> httpx.MockTransport:
 
 
 async def collect_batch(
-    appids: list[int], *, fixture: dict | None, rawg_key: str = ""
+    appids: list[int],
+    *,
+    fixture: dict | None,
+    rawg_key: str = "",
+    attempts: list[dict] | None = None,
 ) -> tuple[list[dict], dict]:
     """Use the worker's provider and observer without touching leases, quotas or SQL."""
     if (
@@ -185,11 +193,15 @@ async def collect_batch(
 
     observation = MetadataObservation()
     async with httpx.AsyncClient(
-        transport=transport, trust_env=False, follow_redirects=False
+        transport=transport,
+        trust_env=False,
+        follow_redirects=False,
+        event_hooks=audit_hooks(attempts) if attempts is not None else None,
+        headers={"Accept-Encoding": "identity"},
     ) as http:
         rawg = RAWGClient(rawg_key, http, spacing_seconds=0 if fixture is not None else 0.3)
         provider = SteamRawgMetadataProvider(
-            steam_client=SteamStoreClient(http),
+            steam_client=SteamStoreClient(http, spacing_seconds=0 if fixture is not None else 0.5),
             rawg_client=rawg if rawg.configured else None,
             review_facts=prepare,
         )

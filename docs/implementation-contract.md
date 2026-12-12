@@ -285,3 +285,30 @@ own entry points. See [operator instructions](metadata-review-v09.md).
   and receipt. Existing vector fingerprint checks still govern compatibility.
   Preserved and unchanged records never refresh expiry. No worker, scheduler,
   sync cursor or P1.3 quality writes are part of this transaction.
+
+## v0.9 P1.5 small-sample acceptance
+
+A batch is an operator or worker unit of 1–10 unique AppIDs. Steam Store full
+details are fetched by one paced request per ID. A rejected individual item
+does not discard valid peers. A Steam transport or protocol failure stops the
+batch. The worker backs off without publishing partial results. It reserves
+one unit per selected Steam identity or six with the optional RAWG supplement,
+reducing the claim to fit remaining UTC budget. IGDB keeps its prior accounting.
+
+New candidate/review files use schema 2, policy `steam-store-rawg-v2`. The
+candidate binds ordered HTTP attempts including source, Steam request AppID,
+status and a digest and length only for completely observed response bodies.
+No raw HTTP body, credential or request URL is included in the attempt log.
+Version 1 files keep their original single-request validation and can still
+be previewed, applied or replayed under their original policy. Mixing policies
+between a candidate and its enclosing review is invalid.
+
+Sample preparation is isolated from runtime configuration. Only a new SQLite
+directory can be initialized. Curated records come from the checksummed release,
+additional identities from exact Steam Store featured listings. This sample
+does not represent official Web API discovery. Only for this fresh sample,
+the target ID is the first 32 hex characters of the canonical SHA-256 of the
+manifest excluding target_id, with the random migration ID used as a nonce.
+This binds the manifest to the review. Sample verification reads the
+persisted receipt and target records offline. Operator approval remains explicit.
+No public HTTP contract changes or new database migration are required.

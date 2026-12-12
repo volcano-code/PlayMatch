@@ -71,6 +71,21 @@ def test_steam_normalizer_keeps_unknowns_and_positive_evidence_only():
     assert value["sources"][0]["provider_id"] == "steam-store:570"
 
 
+def test_untranslated_category_keys_never_enter_review_facts_or_themes():
+    raw = steam_payload()
+    raw["categories"].append({"description": " #category_playable_at_your_own_pace "})
+    facts = {}
+    value, error = normalize_steam_app(
+        raw,
+        570,
+        "2026-11-18T00:00:00+00:00",
+        review_facts=lambda data, _: facts.update(data),
+    )
+    assert error is None
+    assert facts["steam_store"]["categories"] == ["Multi-player", "Online Co-op"]
+    assert value["payload"]["themes"] == ["Action", "Multi-player", "Online Co-op"]
+
+
 def test_steam_normalizer_rejects_non_games_non_pc_and_identity_mismatch():
     observed = "2026-11-18T00:00:00+00:00"
     assert normalize_steam_app(steam_payload(571), 570, observed)[1] == "identity_conflict"
@@ -110,7 +125,7 @@ def test_rawg_store_mapping_rejects_lookalike_and_untrusted_urls():
         assert _rawg_store_ids(row) == set()
 
 
-def test_steam_store_client_batches_appids_and_validates_identity():
+def test_steam_store_client_requests_each_appid_and_validates_identity():
     seen = []
 
     async def call():
@@ -128,14 +143,13 @@ def test_steam_store_client_batches_appids_and_validates_identity():
                 )
             )
         ) as client:
-            return await SteamStoreClient(client).lookup_batch([570, 730])
+            return await SteamStoreClient(client, spacing_seconds=0).lookup_batch([570, 730])
 
     result = asyncio.run(call())
     assert result[570]["data"]["steam_appid"] == 570
     assert result[730]["error"] == "unmatched"
-    assert len(seen) == 1
-    assert seen[0].url.host == "store.steampowered.com"
-    assert seen[0].url.params["appids"] == "570,730"
+    assert [request.url.params["appids"] for request in seen] == ["570", "730"]
+    assert all(request.url.host == "store.steampowered.com" for request in seen)
 
 
 def test_rawg_client_requires_exact_steam_store_link():

@@ -44,10 +44,13 @@ def cli(cwd, url, *args, script=CLI, success=True):
 
 
 def batch(fixture=None, ids=None):
+    attempts = []
     items, observations = asyncio.run(
-        collect_batch(ids or [APPID], fixture=fixture or read_json(FIXTURE))
+        collect_batch(ids or [APPID], fixture=fixture or read_json(FIXTURE), attempts=attempts)
     )
-    return make_candidate(items, observations, mode="synthetic", provider="steam_rawg")
+    return make_candidate(
+        items, observations, attempts=attempts, mode="synthetic", provider="steam_rawg"
+    )
 
 
 @pytest.fixture
@@ -276,7 +279,16 @@ def test_duplicate_supplement_across_apps_blocks_the_whole_batch(sample):
         for field in source["fields"]:
             source["fields"][field] *= 2
     observations["rawg"].update(requests=6, succeeded=6)
-    candidate = make_candidate(items, observations, provider="steam_rawg", mode="synthetic")
+    observations["steam_store"].update(requests=2, succeeded=2)
+    attempts = [
+        one["http_attempts"][0],
+        other["http_attempts"][0],
+        *one["http_attempts"][1:],
+        *other["http_attempts"][1:],
+    ]
+    candidate = make_candidate(
+        items, observations, provider="steam_rawg", mode="synthetic", attempts=attempts
+    )
     review = preview(url, candidate, key="dupe")
     assert all(row["blocking"] and row["reason"] == "source_remap" for row in review["plan"])
     with pytest.raises(ReviewError, match="conflicting_records"):

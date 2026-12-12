@@ -36,7 +36,9 @@ IGDB_CLIENT_SECRET=...
 
 ## Runtime behavior
 
-The metadata worker scans Steam directory identities, requests one bounded Steam Store AppDetails batch, and optionally performs RAWG exact-link lookups. If RAWG is unavailable or no exact Steam mapping is present, the Steam record remains usable and the missing RAWG supplement is not treated as a failed Steam record. The provider reserves its maximum configured request units before making calls.
+The metadata worker scans Steam directory identities, fetches each selected AppID in a separate paced Steam Store AppDetails request, and optionally performs RAWG exact-link lookups. If RAWG is unavailable or no exact Steam mapping is present, the Steam record remains usable and the missing RAWG supplement is not treated as a failed Steam record. Before making calls, the worker reserves one request unit per selected AppID, or six with RAWG. It reduces the batch size to fit the remaining daily UTC quota. A failed batch retains its reservation. Actual requests are tracked separately.
+
+Steam requests start at least 0.5 seconds apart per client. A transport, HTTP or decoding error stops the batch and triggers backoff. Individual unsuitable games are rejected independently. The worker gives the batch 75 seconds from claim start to finish its lookups within the 90-second lease. Each game carries its own observation time. See the [sample protocol](metadata-sample-v09.md) for the separate operator flow.
 
 The normalizer requires:
 - response AppID exactly equals requested Steam AppID;
@@ -53,5 +55,5 @@ RAWG search result candidates and detail responses are both rechecked for the ex
 - Store categories and supported-language text are supplier statements; they are not independent QA or game-client inspection.
 - RAWG tags/genres may be incomplete and do not establish language or co-op support.
 - Developer/publisher/release-date fields are not yet added to the public Game schema in this increment.
-- RAWG request volume is higher than Steam-only mode. The worker reserves up to 51 request units per batch when RAWG is enabled (one search plus up to three store-link lookups and one detail request per game, plus the Steam batch); size budgets accordingly. RAWG game-list summaries do not guarantee store links, so the implementation verifies identity through the documented per-game store-links endpoint.
+- RAWG request volume is higher than Steam-only mode. The worker reserves up to 60 units for ten games with RAWG enabled. Each game needs one Steam request, one search, up to three store-link lookups and at most one RAWG detail request. RAWG game-list summaries do not guarantee store links, so the implementation verifies identity through the documented per-game store-links endpoint.
 - No live provider credentials or network calls are used by CI. A successful fixture run does not prove current upstream availability or real catalog coverage.
