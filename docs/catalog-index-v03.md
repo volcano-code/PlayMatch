@@ -23,6 +23,8 @@ uv run python scripts/import_catalog.py .state/reviews/batch-001.json --key igdb
 
 ## 2. 持久索引配置与操作
 
+升级到迁移 0011 后，旧指针需重新验证。请先看 [P2 持久索引升级](recommendation-p2.md#持久索引升级)，使用 status 返回的当前 generation。
+
 ```dotenv
 RETRIEVAL_MODE=indexed_hybrid
 EMBEDDING_BASE_URL=https://your-approved-provider.example/v1

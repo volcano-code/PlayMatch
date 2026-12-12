@@ -32,7 +32,18 @@ import {
   terminalRun,
   type RunReference,
 } from "@/lib/run-reference";
-import type { Capabilities, Country, FeedbackKind, Game, Run, User, WatchItem } from "@/lib/types";
+import type {
+  Capabilities,
+  Country,
+  FeedbackKind,
+  Game,
+  Run,
+  RunInput,
+  User,
+  WatchItem,
+} from "@/lib/types";
+import { followUpRequest, followUpTurn } from "@/lib/follow-up";
+import { FollowUp } from "./follow-up";
 import { CatalogCoveragePanel } from "./catalog-coverage";
 import { MetadataEnrichmentPanel } from "@/components/metadata-enrichment";
 import { SteamDirectoryPanel } from "./steam-directory";
@@ -60,6 +71,8 @@ export function PlayMatchApp() {
   const [country, setCountry] = useState<Country>("US");
   const [budget, setBudget] = useState("");
   const [excludeOwned, setExcludeOwned] = useState(true);
+  const [rerank, setRerank] = useState(false);
+  const [personalize, setPersonalize] = useState(false);
   const [catalogFilter, setCatalogFilter] = useState("");
   const [catalogPage, setCatalogPage] = useState(0);
   const [run, setRun] = useState<Run | null>(null);
@@ -120,6 +133,8 @@ export function PlayMatchApp() {
   const games = catalog.data?.items || [];
   const savedIds = new Set(watchlist.data?.items.map((item) => item.game.id) || []);
   const mode = capabilities.data?.agent_mode;
+  const owner = me.data?.id ?? null;
+  const turn = run ? followUpTurn(run, activeRun, owner) : null;
   const priorUser = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
@@ -156,6 +171,8 @@ export function PlayMatchApp() {
       setCompareGames([]);
       setCompareOpen(false);
       setQuery("");
+      setRerank(false);
+      setPersonalize(false);
       client.removeQueries({ queryKey: ["watchlist"] });
       client.removeQueries({ queryKey: ["feedback"] });
       client.removeQueries({ queryKey: ["notifications"] });
@@ -251,6 +268,8 @@ export function PlayMatchApp() {
       setRunError("");
       setBusy(false);
       setQuery("");
+      setRerank(false);
+      setPersonalize(false);
       setDrawer(null);
       setCompareOpen(false);
       setCompareGames([]);
@@ -283,11 +302,30 @@ export function PlayMatchApp() {
       setRunError(error instanceof Error ? error.message : "请检查预算。");
       return;
     }
+    await startRun({
+      query: query.trim(),
+      country,
+      budget_minor: budgetMinor,
+      exclude_owned: excludeOwned,
+    });
+  }
+
+  function continueRun(text: string, release: boolean) {
+    if (!run || busy) return;
+    const request = followUpRequest(run, activeRun, owner, text, release);
+    if (request) void startRun(request.input, request.headers);
+  }
+
+  async function startRun(input: RunInput, headers: Record<string, string> = {}) {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
     setBusy(true);
-    setRun(null);
+    // Keep the parent recoverable if a refinement is rejected before creation.
+    if (!input.parent_run_id) {
+      setRun(null);
+      setActiveRun(null);
+    }
     setRunError("");
     setProgress(["正在解析你的游玩偏好…"]);
     setView("discover");
@@ -300,22 +338,23 @@ export function PlayMatchApp() {
         "/runs",
         {
           method: "POST",
-          headers: { "Idempotency-Key": crypto.randomUUID() },
+          headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
           body: JSON.stringify({
-            query: query.trim(),
-            country,
-            budget_minor: budgetMinor,
-            exclude_owned: excludeOwned,
+            ...input,
+            rerank,
+            ...(owner ? { personalize } : {}),
           }),
           signal: controller.signal,
         },
       );
       if (controller.signal.aborted || abortRef.current !== controller) return;
       const reference: RunReference = {
-        ...created,
-        owner: me.data?.id || null,
+        id: created.id,
+        access_token: created.access_token,
+        owner,
         saved_at: Date.now(),
       };
+      setRun(null);
       setActiveRun(reference);
       try {
         sessionStorage.setItem(RUN_REFERENCE_KEY, JSON.stringify(reference));
@@ -627,14 +666,37 @@ export function PlayMatchApp() {
                       />
                     </label>
                   </div>
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={excludeOwned}
-                      onChange={(e) => setExcludeOwned(e.target.checked)}
-                    />
-                    排除已拥有的游戏
-                  </label>
+                  <div className="search-toggles">
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={excludeOwned}
+                        onChange={(e) => setExcludeOwned(e.target.checked)}
+                      />
+                      排除已拥有的游戏
+                    </label>
+                    <label
+                      className="checkbox-label"
+                      title="参考名称、别名、主题与检索词覆盖调整候选顺序"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={rerank}
+                        onChange={(e) => setRerank(e.target.checked)}
+                      />
+                      证据重排
+                    </label>
+                    {me.data && (
+                      <label className="checkbox-label" title="使用你在当前账户下的反馈调整顺序">
+                        <input
+                          type="checkbox"
+                          checked={personalize}
+                          onChange={(e) => setPersonalize(e.target.checked)}
+                        />
+                        偏好排序
+                      </label>
+                    )}
+                  </div>
                 </div>
               </form>
               <div className="search-note">
@@ -722,7 +784,7 @@ export function PlayMatchApp() {
                   </div>
                   <button
                     className="text-button muted"
-                    disabled={cancelling || !activeRun}
+                    disabled={cancelling || !activeRun || Boolean(run && terminalRun(run.status))}
                     onClick={cancelRun}
                   >
                     {cancelling ? "正在取消…" : "取消任务"}
@@ -765,6 +827,17 @@ export function PlayMatchApp() {
                   <p>{warning}</p>
                 </div>
               ))}
+              {run && turn && (
+                <div hidden={busy}>
+                  <FollowUp
+                    key={run.id}
+                    intent={run.intent}
+                    turn={turn}
+                    onContinue={continueRun}
+                    onRestart={() => searchRef.current?.focus()}
+                  />
+                </div>
+              )}
               {!run && !busy && (
                 <div className="catalog-tabs" role="group" aria-label="目录筛选">
                   {[

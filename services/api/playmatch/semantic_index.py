@@ -21,6 +21,7 @@ from playmatch.models import (
     EmbeddingPointer,
     EmbeddingVector,
     GameRecord,
+    SearchRevision,
 )
 from playmatch.retrieval import (
     EmbeddingUnavailable,
@@ -111,6 +112,117 @@ def checked_vector(row: EmbeddingVector, dimensions: int | None = None) -> list[
     return normalized
 
 
+def _manifest(index, documents, revision):
+    """Bind all checksums to the model and the exact revision validated at activation."""
+    return sha(
+        [
+            index.id,
+            index.identity,
+            index.catalog_hash,
+            index.text_version,
+            index.document_count,
+            index.dimensions,
+            revision,
+            documents,
+        ]
+    )
+
+
+def _vectors(session, index_id):
+    statement = (
+        select(EmbeddingVector)
+        .where(EmbeddingVector.index_id == index_id)
+        .limit(MAX_INDEX_GAMES + 1)
+        .execution_options(yield_per=32)
+    )
+    try:
+        with session.scalars(statement) as rows:
+            yield from rows
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        # SQLite may contain invalid JSON that fails before checked_vector.
+        raise IndexUnavailable("index_corrupt") from None
+
+
+def active_snapshot(session):
+    """Immutable SQL values for race checks, never a cached ORM pointer."""
+    return session.execute(
+        select(
+            EmbeddingIndex.id,
+            EmbeddingIndex.status,
+            EmbeddingIndex.identity,
+            EmbeddingIndex.catalog_hash,
+            EmbeddingIndex.text_version,
+            EmbeddingIndex.document_count,
+            EmbeddingIndex.dimensions,
+            EmbeddingPointer.generation,
+            EmbeddingPointer.search_revision,
+            EmbeddingPointer.manifest_hash,
+        )
+        .join(EmbeddingPointer, EmbeddingPointer.index_id == EmbeddingIndex.id)
+        .where(EmbeddingPointer.id == 1)
+    ).one_or_none()
+
+
+def validated_manifest(session, index, settings, revision, eligible_ids):
+    """Preflight just IDs and checksums, never all game payloads or vectors."""
+    if not configured(settings):
+        raise IndexUnavailable("not_configured")
+    if not index or index.status != "ready":
+        raise IndexUnavailable("index_missing")
+    if index.identity != model_identity(settings) or index.text_version != TEXT_VERSION:
+        raise IndexUnavailable("model_mismatch")
+    if (
+        index.search_revision != revision
+        or not index.manifest_hash
+        or not 1 <= len(eligible_ids) <= MAX_INDEX_GAMES
+        or index.document_count != len(eligible_ids)
+    ):
+        raise IndexUnavailable("index_stale")
+    if not index.dimensions or not 1 <= index.dimensions <= 2048:
+        raise IndexUnavailable("index_corrupt")
+    statement = (
+        select(EmbeddingVector.game_id, EmbeddingVector.text_hash, EmbeddingVector.vector_hash)
+        .where(EmbeddingVector.index_id == index.id)
+        .limit(MAX_INDEX_GAMES + 1)
+    )
+    documents = {key: (text, vector) for key, text, vector in session.execute(statement)}
+    if index.manifest_hash != _manifest(index, documents, revision):
+        raise IndexUnavailable("index_corrupt")
+    if documents.keys() != eligible_ids:
+        raise IndexUnavailable("index_stale")
+    return documents
+
+
+def query_embedding(settings, query, dimensions, client=None):
+    """Encode exactly one query outside the caller's database transaction."""
+    client = client or embedding_client(
+        settings.embedding_base_url, settings.embedding_model, settings.embedding_api_key
+    )
+    encoded = client.encode([query[:6000]], settings.embedding_timeout_seconds)
+    if not isinstance(encoded, list) or len(encoded) != 1:
+        raise IndexUnavailable("invalid_embeddings")
+    vector = normalize_vector(encoded[0])
+    if len(vector) != dimensions:
+        raise IndexUnavailable("dimension_mismatch")
+    return vector
+
+
+def score_snapshot(session, index, documents, vector, allowed):
+    """Stream all checked vectors, retaining only scalar scores for allowed games."""
+    scores = {}
+    count = 0
+    for row in _vectors(session, index.id):
+        if documents.get(row.game_id) != (row.text_hash, row.vector_hash):
+            raise IndexUnavailable("index_corrupt")
+        values = checked_vector(row, index.dimensions)
+        if row.game_id in allowed:
+            scores[row.game_id] = sum(a * b for a, b in zip(values, vector, strict=True))
+        count += 1
+    if count != len(documents) or scores.keys() != allowed:
+        raise IndexUnavailable("index_corrupt")
+    return scores
+
+
 def _report(index: EmbeddingIndex) -> dict:
     return {
         "index_id": index.id,
@@ -139,6 +251,11 @@ def index_status(database, settings) -> dict:
                 status = "corrupt"
             elif index.identity != model_identity(settings):
                 status = "model_mismatch"
+            elif index.document_count > settings.retrieval_candidate_limit and (
+                not pointer.manifest_hash
+                or pointer.search_revision != session.get(SearchRevision, 1).revision
+            ):
+                status = "stale"
             else:
                 try:
                     status = (
@@ -176,23 +293,35 @@ def activate_index(database, settings, index_id: str, expected_generation: int) 
             raise IndexUnavailable("activation_conflict")
         if index.identity != model_identity(settings):
             raise IndexUnavailable("model_mismatch")
+        revision = session.get(SearchRevision, 1).revision
         catalog = catalog_rows(session)
         if index.catalog_hash != fingerprint(catalog):
             raise IndexUnavailable("catalog_changed")
         expected = {game["id"]: sha(document(game)) for game in catalog}
-        vectors = list(
-            session.scalars(select(EmbeddingVector).where(EmbeddingVector.index_id == index.id))
-        )
-        if len(vectors) != index.document_count or len(vectors) != len(expected):
-            raise IndexUnavailable("index_corrupt")
-        for row in vectors:
+        documents = {}
+        for row in _vectors(session, index.id):
             if expected.get(row.game_id) != row.text_hash:
                 raise IndexUnavailable("index_corrupt")
             checked_vector(row, index.dimensions)
-        changed = pointer.index_id != index_id
+            documents[row.game_id] = (row.text_hash, row.vector_hash)
+        if len(documents) != index.document_count or len(documents) != len(expected):
+            raise IndexUnavailable("index_corrupt")
+        if (
+            session.scalar(select(SearchRevision.revision).where(SearchRevision.id == 1))
+            != revision
+        ):
+            raise IndexUnavailable("catalog_changed")
+        manifest = _manifest(index, documents, revision)
+        changed = (
+            pointer.index_id != index_id
+            or pointer.search_revision != revision
+            or pointer.manifest_hash != manifest
+        )
         if changed:
             pointer.index_id = index_id
             pointer.generation += 1
+            pointer.search_revision = revision
+            pointer.manifest_hash = manifest
         return {
             **_report(index),
             "active": True,
@@ -288,14 +417,7 @@ def build_index(
     )
     try:
         with database.sessions() as session:
-            staged = {
-                row.game_id: row
-                for row in session.scalars(
-                    select(EmbeddingVector).where(
-                        EmbeddingVector.index_id == index_id,
-                    )
-                )
-            }
+            staged = {row.game_id: row for row in _vectors(session, index_id)}
             index = session.get(EmbeddingIndex, index_id)
             dimensions = index.dimensions
             for game in catalog:
@@ -307,16 +429,18 @@ def build_index(
             previous = session.get(EmbeddingIndex, active_id) if active_id else None
             reusable = {}
             if previous and previous.status == "ready" and previous.identity == identity:
-                for row in session.scalars(
-                    select(EmbeddingVector).where(EmbeddingVector.index_id == active_id)
-                ):
-                    try:
-                        reusable[(row.game_id, row.text_hash)] = checked_vector(
-                            row, previous.dimensions
-                        )
-                    except EmbeddingUnavailable:
-                        # A corrupt previous row is re-encoded, not propagated into a new snapshot.
-                        pass
+                try:
+                    for row in _vectors(session, active_id):
+                        try:
+                            reusable[(row.game_id, row.text_hash)] = checked_vector(
+                                row, previous.dimensions
+                            )
+                        except EmbeddingUnavailable:
+                            # Re-encode a corrupt row rather than copying it.
+                            continue
+                except IndexUnavailable:
+                    # A decoding error stops the cursor. Only reuse verified rows.
+                    pass
         pending = [game for game in catalog if game["id"] not in staged]
         for start in range(0, len(pending), batch_size):
             if time.monotonic() >= deadline:
@@ -441,14 +565,7 @@ def search_index(
             raise IndexUnavailable("model_mismatch")
         if index.catalog_hash != fingerprint(catalog):
             raise IndexUnavailable("index_stale")
-        records = {
-            row.game_id: row
-            for row in session.scalars(
-                select(EmbeddingVector).where(
-                    EmbeddingVector.index_id == index.id,
-                )
-            )
-        }
+        records = {row.game_id: row for row in _vectors(session, index.id)}
         if len(records) != len(catalog) or len(records) != index.document_count:
             raise IndexUnavailable("index_corrupt")
         vectors = []
@@ -464,15 +581,7 @@ def search_index(
         }
         dimensions = index.dimensions
     # At most one query embedding; document vectors come only from the ready snapshot.
-    client = client or embedding_client(
-        settings.embedding_base_url, settings.embedding_model, settings.embedding_api_key
-    )
-    encoded = client.encode([query[:6000]], settings.embedding_timeout_seconds)
-    if len(encoded) != 1:
-        raise IndexUnavailable("invalid_embeddings")
-    vector = normalize_vector(encoded[0])
-    if len(vector) != dimensions:
-        raise IndexUnavailable("dimension_mismatch")
+    vector = query_embedding(settings, query, dimensions, client)
     scores = [sum(a * b for a, b in zip(row, vector, strict=True)) for row in vectors]
     return scores, metadata
 

@@ -1,5 +1,7 @@
 export function retrievalLabel(value: unknown): string {
   switch (value) {
+    case "hard_filter_only":
+      return "硬条件筛选后无候选";
     case "keyword_baseline":
       return "关键词基线";
     case "bm25":

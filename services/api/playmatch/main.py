@@ -17,6 +17,7 @@ from playmatch.catalog_search import coverage_sql, metadata_page
 from playmatch.catalog_seed import load_catalog
 from playmatch.config import Settings, get_settings
 from playmatch.database import Database
+from playmatch.followup import check_refinement, request_snapshot
 from playmatch.metadata_enrichment import enrichment_status
 from playmatch.models import (
     CatalogLock,
@@ -82,6 +83,7 @@ from playmatch.security import (
 )
 from playmatch.semantic_index import index_status
 from playmatch.steam_sync import directory_page, sync_status
+from playmatch.workflow import rule_intent
 
 
 def get_db(request: Request):
@@ -181,7 +183,13 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 existing = session.get(GameRecord, game.id)
                 if not existing:
                     session.add(GameRecord(id=game.id, title=game.title, payload=game.model_dump()))
-                else:
+                elif (
+                    existing.title != game.title
+                    or existing.payload != game.model_dump()
+                    or existing.metadata_origin != "manual"
+                    or existing.metadata_valid_until is not None
+                    or existing.recommendation_blocked
+                ):
                     existing.title = game.title
                     existing.payload = game.model_dump()
                     existing.metadata_origin = "manual"
@@ -261,7 +269,15 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 "provider": settings.metadata_provider,
                 "status_url": "/api/v1/catalog/enrichment/status",
             },
-            "candidate_generation": "sql_postings_then_rerank",
+            "candidate_generation": "sql_semantic_rrf"
+            if settings.retrieval_mode == "indexed_hybrid"
+            else "sql_postings_then_rerank",
+            "recommendation_options": {
+                "reranker": "evidence_v1",
+                "max_pool": 32,
+                "max_turns": 4,
+                "personalization_requires_login": True,
+            },
             "candidate_limit": settings.retrieval_candidate_limit,
             "steam_directory": {
                 "status_url": "/api/v1/catalog/steam/status",
@@ -423,7 +439,19 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
         if not re.fullmatch(r"[A-Za-z0-9_-]{40,64}", visitor):
             visitor = secrets.token_urlsafe(32)
         scope = "user:" + user.id if user else "anon:" + digest(visitor)
-        payload_hash = digest(json.dumps(body.model_dump(), sort_keys=True, ensure_ascii=False))
+        parent = None
+        if body.parent_run_id:
+            parent = authorize_run(body.parent_run_id, request, session)
+            if parent.user_id != (user.id if user else None):
+                raise HTTPException(404, "任务不存在")
+        if body.personalize and not user:
+            raise HTTPException(401, "请登录后使用偏好排序。")
+        snapshot = request_snapshot(body, parent)
+        if parent:
+            # Parse only the new turn, outside the admission lock. Distinguish
+            # an explicit textual budget from one inherited by the child.
+            check_refinement(snapshot, rule_intent({**snapshot, "budget_minor": None}))
+        payload_hash = digest(json.dumps(snapshot, sort_keys=True, ensure_ascii=False))
         key_hash = digest(idempotency_key)
         # Serialize idempotency and capacity admission in the same transaction.
         lock_queue(session)
@@ -476,7 +504,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             idempotency_key_hash=key_hash,
             payload_hash=payload_hash,
             query=body.query,
-            request_payload=body.model_dump(),
+            request_payload=snapshot,
             status="queued",
             mode="llm" if settings.llm_enabled else "rules",
             intent={},

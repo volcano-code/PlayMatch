@@ -14,7 +14,7 @@ from sqlalchemy import and_, func, or_, select, update
 from playmatch.models import RunEventRecord, RunQueueLock, RunRecord
 
 TERMINAL = {"completed", "partial", "failed", "cancelled"}
-CHECKPOINT_VERSION = "run-stages-v04"
+CHECKPOINT_VERSION = "run-stages-p2"
 
 
 class LeaseLost(RuntimeError):

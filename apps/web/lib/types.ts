@@ -58,11 +58,46 @@ export interface Recommendation {
   score: number;
   evidence_ids: string[];
 }
+export interface RunInput {
+  query: string;
+  country?: Country;
+  budget_minor?: number | null;
+  exclude_owned?: boolean;
+  parent_run_id?: string;
+  release_player_count?: boolean;
+  rerank?: boolean;
+  personalize?: boolean;
+}
+export interface RunIntent extends Record<string, unknown> {
+  turn?: 1 | 2 | 3 | 4;
+  reranker?: "evidence_v1" | "off";
+  personalized?: boolean;
+  candidate_source?: string;
+  candidate_count?: number;
+  lexical_candidate_count?: number;
+  semantic_candidate_count?: number;
+  query_embedded?: boolean;
+  player_count_released?: boolean;
+  rerank_pool_size?: number;
+  clarification?: { question: string; options: string[] } | null;
+  country?: Country;
+  budget_minor?: number | null;
+  exclude_owned?: boolean;
+  themes?: string[];
+  excluded_themes?: string[];
+  platform?: string;
+  players?: number | null;
+  coop_required?: boolean;
+  coop_mode?: "online" | "local";
+  chinese_required?: boolean;
+  single_player_required?: boolean;
+  exclude_horror?: boolean;
+}
 export interface Run {
   id: string;
   status: "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
   query: string;
-  intent: Record<string, unknown>;
+  intent: RunIntent;
   results: Recommendation[];
   warnings: string[];
   mode: "rules" | "llm";
@@ -78,6 +113,13 @@ export interface User {
 export interface Capabilities {
   catalog_mode: "curated_starter" | "igdb" | "mixed";
   retrieval_mode: "keyword_baseline" | "bm25" | "hybrid" | "indexed_hybrid";
+  candidate_generation?: "sql_postings_then_rerank" | "sql_semantic_rrf";
+  recommendation_options?: {
+    reranker: "evidence_v1";
+    max_pool: number;
+    max_turns: number;
+    personalization_requires_login: boolean;
+  };
   embedding_configured: boolean;
   catalog_import: "operator_cli";
   semantic_catalog_limit: number;

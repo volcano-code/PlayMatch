@@ -188,6 +188,8 @@ class EmbeddingPointer(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     index_id: Mapped[str | None] = mapped_column(ForeignKey("embedding_indexes.id"))
     generation: Mapped[int] = mapped_column(Integer, default=0)
+    search_revision: Mapped[int | None] = mapped_column(BigInteger)
+    manifest_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class AlertLock(Base):

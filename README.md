@@ -1,6 +1,6 @@
 # PlayMatch
 
-> **v0.9 P1.5 已完成 Steam Store 小样本验证**。在隔离库对 5 个 AppID 采集、审核并刷新，新增 3 款，保留 2 款人工资料。默认推荐目录仍为 48 款。见[操作步骤与结果](docs/metadata-sample-v09.md)。
+> **v0.9 P2 支持在推荐结果上补充条件**，每次推荐最多四轮。证据重排和登录后的偏好排序可单独开启。检索默认使用 BM25，默认目录仍为 48 款。见[推荐实验与操作步骤](docs/recommendation-p2.md)。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -19,11 +19,11 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 | 游戏发现 | 中文主题搜索、目录筛选、别名搜索、响应式界面 |
 | Agent 工作流 | LangGraph 意图理解、候选检索、约束过滤、报价阶段与推荐解释 |
 | 意图解析 | 无密钥时使用规则解析；配置兼容 Chat Completions 模型后可启用结构化模型解析 |
-| 检索 | 默认 BM25；可选 embedding/RRF 路径；大目录使用 SQL 倒排词项召回并限制载入候选正文数量 |
+| 检索 | 默认 BM25，可选向量融合。大目录支持在载入有限正文前合并 SQL 词项与持久索引候选 |
 | 可信约束 | 区分 verified / unknown；处理平台、中文界面、合作、负向主题、预算和已拥有排除 |
 | 持久任务 | SQL 持久队列、幂等提交、独立 worker、租约 fencing、有限重试、取消、SSE 重连 |
 | 用户系统 | Argon2 密码哈希、HttpOnly 会话 Cookie、CSRF 与账户数据隔离 |
-| 个性化 | 收藏、目标价、喜好/不喜欢/已拥有反馈 |
+| 个性化 | 收藏、目标价、喜欢/不喜欢/已拥有反馈，可选基于个人主题和类型的排序 |
 | 价格提醒 | 用户明确授权后的一次性 US/USD 查价与站内通知 |
 | Steam 目录 | 可选全量/增量身份发现、持久游标、失败续传和状态查询 |
 | Metadata Engine | Steam Store 主资料源；可选 RAWG 精确 Steam 链接补充；IGDB 保留为可选 legacy provider；多来源 provenance 与冲突保护 |
@@ -35,7 +35,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 
 - **默认推荐资料目录是 48 款离线整理作品，不是 Steam 全库。** Steam 官方身份同步先建立 AppID/名称目录；只有资料源返回的 AppID 精确匹配、PC/基础游戏和来源检查通过后，才进入推荐资料表。
 - **发现身份不等于可推荐资料。** 未补全、冲突或缺少证据的记录不会被编造成完整游戏条目。自动补全按 AppID 精确匹配，不以标题相似度兜底。
-- **大目录召回不是全库 ANN。** 当前大目录使用 SQL 倒排词项先召回有限候选，再执行现有排序与硬约束；词项不重合和候选截断仍可能漏掉结果。不能把合成容量测试当成真实覆盖率或推荐质量指标。
+- **大目录仍可能漏召回。** 默认使用 SQL 词项候选。可选 `indexed_hybrid` 对最多 5,000 款有效资料进行精确向量扫描，按排名融合后截断候选。合成容量测试无法证明真实覆盖率或推荐质量。
 - **中文与玩法标签保持保守。** Steam Store 明确列出的简体中文支持可作为供应商正向证据；缺失仍为 unknown。合作模式只在商店明确列出 Online Co-op / Local Co-op 时赋值；不从缺失字段推断否定结论。
 - **价格只覆盖当前已接通的 US/USD CheapShark 观测报价。** 报价不保证版本、激活地区或结算资格等价，也不保证最低可购价；没有证据时保留未知，不将美元换算成国区人民币售价。
 - **价格提醒不是持续监控。** 用户需要明确开启一次性规则并主动点击“查价并检查提醒”；目前没有后台持续轮询或外部邮件投递。
@@ -158,7 +158,7 @@ RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图�
 
 ## 操作员资料审核
 
-`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。预览和应用要求数据库已完成迁移 0010。自动 worker 的 `--once` 仍会直接处理一批任务。
+`uv run python scripts/metadata_review.py --help` 列出三个命令。使用 [P1.4 操作手册](docs/metadata-review-v09.md)中的独立演示库跑完整流程，或直接查看[合成审核包](docs/examples/metadata-review-synthetic.json)。本版预览和应用要求数据库已完成迁移 0011。自动 worker 的 `--once` 仍会直接处理一批任务。
 
 ## Steam / Metadata 接入预检
 
@@ -256,16 +256,17 @@ flowchart TD
 - [v0.9 P1.4 验收记录](docs/validation-v09-p1-4.md)
 - [v0.9 P1.5 Steam Store 小样本](docs/metadata-sample-v09.md)
 - [v0.9 P1.5 验收记录](docs/validation-v09-p1-5.md)
+- [v0.9 P2 推荐实验、四轮追问与索引升级](docs/recommendation-p2.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
 ## 开发路线
 
-当前核心产品基线为 v0.8，v0.9 正在推进多数据源 Metadata Engine。后续计划按以下顺序推进：
+v0.9 已完成多来源资料小样本和推荐引擎实验，下一阶段为独立评测。
 
 1. **P0 工程基线对齐**：修复文档、运行模式、环境配置和验收说明之间的漂移。
 2. **P1 真实数据验收**：Steam Store 小样本已验收。RAWG 精确链接补充另需密钥和使用许可；IGDB 仅作为可选 provider。
-3. **P2 推荐引擎升级**：在保留 BM25 基线的前提下，实验 Dense Retrieval、Reranker、多轮需求澄清和个性化排序。
+3. **P2 推荐引擎升级**：已在原开发集上对照 BM25、向量融合与证据重排，并测试多轮条件继承和偏好排序。尚无独立质量提升证据。
 4. **P3 独立评测**：建立独立查询与人工标注集，报告检索/排序质量、硬约束违规、延迟与成本。
 5. **P4 产品化**：完善地区价格覆盖、监控、备份恢复、账号找回与生产部署。
 

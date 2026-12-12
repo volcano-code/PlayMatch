@@ -16,7 +16,9 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from playmatch.config import Settings
+from playmatch.followup import clarification, merge_intent, retrieval_query
 from playmatch.providers.cheapshark import CheapSharkClient
+from playmatch.rerank import MAX_RERANK_POOL, rerank
 from playmatch.retrieval import search_catalog
 
 THEME_WORDS = {
@@ -295,7 +297,7 @@ def retrieve(catalog: list[dict], intent: dict, query: str, feedback: list[dict]
 
 
 def filter_candidates(
-    candidates: list[dict], intent: dict, feedback: list[dict]
+    candidates: list[dict], intent: dict, feedback: list[dict], *, limit: int = 5
 ) -> tuple[list[dict], list[str]]:
     excluded = {
         row["game_id"]
@@ -335,7 +337,7 @@ def filter_candidates(
         warnings.append(
             "当前目录中没有证据足够且符合全部硬条件的游戏。请主动修改条件或扩大目录；系统没有自动放宽条件。"
         )
-    return accepted[:5], warnings
+    return accepted[:limit], warnings
 
 
 async def _prices_for(candidates: list[dict], country: str) -> list[dict]:
@@ -353,6 +355,7 @@ def build_graph(
     *,
     semantic_resolver=None,
     catalog_resolver=None,
+    profile=None,
     resume_after: str | None = None,
 ):
     def understand(state: WorkflowState):
@@ -365,35 +368,64 @@ def build_graph(
                 mode = "llm"
             except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
                 warnings.append("模型服务暂不可用，已切换到明确标识的规则检索模式。")
+        baseline = merge_intent(state["request"], baseline)
         if baseline.get("budget_currency_conflict"):
             warnings.append(baseline["budget_currency_conflict"])
         progress("understand", "已解析主题与硬条件", {"intent": baseline, "mode": mode})
         return {"intent": baseline, "mode": mode, "warnings": warnings}
 
     def search(state: WorkflowState):
-        catalog, scope = state["catalog"], {}
+        query = retrieval_query(state["request"])
+        catalog, scope, scores = state["catalog"], {}, None
         if catalog_resolver is not None:
-            catalog, scope = catalog_resolver(
-                state["intent"], state["request"]["query"], state["feedback"]
-            )
+            catalog, scope, scores = catalog_resolver(state["intent"], query, state["feedback"])
+        # Keep legacy feedback scoring for the default path. A profile-enabled
+        # run applies its votes once, after hard filtering.
+        feedback = [] if state["request"].get("personalize") else state["feedback"]
+        resolver = semantic_resolver
+        if scores is not None:
+            # Scores are already aligned with the bounded union. Do not send
+            # the query twice or validate this subset as the whole snapshot.
+            def aligned_scores(_catalog, _query):
+                return scores, {}
+
+            resolver = aligned_scores
+        elif scope.get("candidate_source") == "sql_postings":
+            resolver = None
         if settings.retrieval_mode == "keyword_baseline":
-            candidates = retrieve(
-                catalog, state["intent"], state["request"]["query"], state["feedback"]
-            )
+            candidates = retrieve(catalog, state["intent"], query, feedback)
             metadata, warnings = {"retrieval": "keyword_baseline"}, []
         else:
             candidates, metadata, warnings = search_catalog(
                 catalog,
                 state["intent"],
-                state["request"]["query"],
-                state["feedback"],
+                query,
+                feedback,
                 settings,
-                semantic_resolver=semantic_resolver,
+                semantic_resolver=resolver,
             )
+            if scores is not None and not catalog and scope.get("query_embedded"):
+                # A valid semantic scan can return no qualifying candidates.
+                metadata.update(
+                    retrieval="indexed_hybrid_rrf", embedding_model=settings.embedding_model
+                )
+            if (
+                not catalog
+                and settings.retrieval_mode == "indexed_hybrid"
+                and scope.get("candidate_source") == "sql_postings"
+            ):
+                warnings.append("持久向量索引不可用，已降级为 BM25，词项索引未召回候选。")
+        if scope.get("query_embedded") is False:
+            metadata.update(retrieval="hard_filter_only", embedding_model=None)
+            warnings.append("没有候选满足已有硬条件，未请求查询向量。")
         actual_intent = {**state["intent"], **metadata, **scope}
         if scope.get("candidate_source") == "sql_postings":
             warnings.append(
                 f"从 {scope['eligible_corpus_size']} 款有效资料以词项索引召回 {len(catalog)} 款候选再排序；不是全库向量召回，可能遗漏候选。"
+            )
+        elif scope.get("candidate_source") == "sql_semantic_rrf" and scope["candidate_truncated"]:
+            warnings.append(
+                f"合并词项与向量召回后保留 {len(catalog)} 款候选，部分低排名游戏未进入精排。"
             )
         progress(
             "retrieve",
@@ -407,11 +439,32 @@ def build_graph(
         }
 
     def constrain(state: WorkflowState):
+        request = state["request"]
+        use_reranker = request.get("rerank", False)
+        personalize = request.get("personalize", False)
         candidates, warnings = filter_candidates(
-            state["candidates"], state["intent"], state["feedback"]
+            state["candidates"],
+            state["intent"],
+            state["feedback"],
+            limit=MAX_RERANK_POOL if use_reranker or personalize else 5,
         )
-        progress("filter", f"已按证据筛选，保留 {len(candidates)} 个候选", {})
-        return {"candidates": candidates, "warnings": state["warnings"] + warnings}
+        ranked, applied = rerank(
+            candidates,
+            state["intent"],
+            retrieval_query(request),
+            state["feedback"],
+            profile or {},
+            use_reranker=use_reranker,
+            personalize=personalize,
+        )
+        candidates = ranked[:5]
+        intent = {**state["intent"], **applied}
+        progress("filter", f"已按证据筛选，保留 {len(candidates)} 个候选", {"intent": intent})
+        return {
+            "candidates": candidates,
+            "warnings": state["warnings"] + warnings,
+            "intent": intent,
+        }
 
     def budget(state: WorkflowState):
         candidates = state["candidates"]
@@ -465,6 +518,7 @@ def build_graph(
             reasons.append(
                 f"检索方式：{state['intent'].get('retrieval', 'keyword_baseline')}；排序分数不是匹配概率。"
             )
+            reasons.extend(row.get("ranking_reasons", []))
             reasons.append(game["description"])
             tradeoffs = ["简介与主题来自目录记录；请查看来源，供应商记录不等于人工核验。"]
             if game["chinese_support"] == "unknown":
@@ -489,7 +543,8 @@ def build_graph(
                 }
             )
         progress("explain", "已生成推荐理由、取舍与来源", {})
-        return {"results": results}
+        intent = {**state["intent"], "clarification": clarification(state["intent"], bool(results))}
+        return {"results": results, "intent": intent}
 
     graph = StateGraph(WorkflowState)
     for name, node in (

@@ -13,8 +13,10 @@ from copy import deepcopy
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from playmatch.candidate_search import CatalogChanged, catalog_context, shortlist
-from playmatch.models import FeedbackRecord
+from playmatch.candidate_search import CatalogChanged, catalog_context, indexed_shortlist, shortlist
+from playmatch.models import EmbeddingPointer, FeedbackRecord
+from playmatch.rerank import preference_profile
+from playmatch.retrieval import EmbeddingUnavailable
 from playmatch.run_queue import (  # re-export stable API imports
     CHECKPOINT_VERSION,
     Claim,
@@ -61,7 +63,7 @@ def hash_json(value) -> str:
     ).hexdigest()
 
 
-def context_hash(state: dict, settings) -> str:
+def context_hash(state: dict, settings, *, profile=None, generation=None) -> str:
     return hash_json(
         {
             "catalog": state["catalog"],
@@ -70,6 +72,8 @@ def context_hash(state: dict, settings) -> str:
             > settings.retrieval_candidate_limit
             else None,
             "feedback": state["feedback"],
+            "profile": profile or {},
+            "generation": generation,
             "request": state["request"],
             "policy": {k: getattr(settings, k) for k in POLICY_FIELDS},
             "llm_enabled": settings.llm_enabled,
@@ -158,7 +162,17 @@ def execute_claim(database, settings, claim: Claim, *, stop_event=None) -> None:
                 else [],
             }
             snapshot = deepcopy(record.agent_state)
-        context = context_hash(initial, settings)
+            profile = (
+                preference_profile(session, initial["feedback"])
+                if record.user_id and initial["request"].get("personalize")
+                else {}
+            )
+            generation = (
+                session.scalar(select(EmbeddingPointer.generation).where(EmbeddingPointer.id == 1))
+                if settings.retrieval_mode == "indexed_hybrid"
+                else None
+            )
+        context = context_hash(initial, settings, profile=profile, generation=generation)
         state, stage = restore_state(initial, snapshot, context)
         if claim.attempt > 1:
             queue.event(
@@ -179,8 +193,27 @@ def execute_claim(database, settings, claim: Claim, *, stop_event=None) -> None:
             queue.event(claim, stage, message, updates)
 
         def candidate_resolver(intent, query, feedback):
+            limit = settings.retrieval_candidate_limit
+            if (
+                settings.retrieval_mode == "indexed_hybrid"
+                and catalog_version["eligible_count"] > limit
+            ):
+                try:
+                    return indexed_shortlist(
+                        database,
+                        settings,
+                        intent,
+                        query,
+                        feedback,
+                        limit,
+                        expected_revision=catalog_version["revision"],
+                    )
+                except EmbeddingUnavailable:
+                    # No second embedding call. The workflow reports actual
+                    # BM25 use and a partial outcome, even for zero matches.
+                    pass
             with database.sessions() as session:
-                return shortlist(
+                rows, scope = shortlist(
                     session,
                     intent,
                     query,
@@ -188,11 +221,13 @@ def execute_claim(database, settings, claim: Claim, *, stop_event=None) -> None:
                     settings.retrieval_candidate_limit,
                     expected_revision=catalog_version["revision"],
                 )
+            return rows, scope, None
 
         graph = build_graph(
             settings,
             progress,
             resume_after=stage,
+            profile=profile,
             catalog_resolver=candidate_resolver,
             semantic_resolver=lambda catalog, query: search_index(
                 database, settings, catalog, query

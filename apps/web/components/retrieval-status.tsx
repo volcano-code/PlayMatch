@@ -1,6 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { rankingSummary } from "@/lib/follow-up";
 import type { Capabilities, IndexStatus, Run } from "@/lib/types";
 import { fingerprintLabel, indexStatusLabel, retrievalLabel } from "@/lib/retrieval-labels";
 
@@ -12,6 +13,7 @@ export function RetrievalStatus({
   capabilities?: Capabilities;
 }) {
   const actual = run?.intent?.retrieval;
+  const ranking = rankingSummary(run?.intent);
   const fingerprint = fingerprintLabel(run?.intent?.catalog_fingerprint);
   const index = useQuery({
     queryKey: ["retrieval-index"],
@@ -29,6 +31,7 @@ export function RetrievalStatus({
             ? `本次检索：${retrievalLabel(actual)}`
             : `准备使用：${retrievalLabel(capabilities?.retrieval_mode)}`}
         </strong>
+        {ranking && <p className="ranking-summary">{ranking}</p>}
         <p>
           检索负责找候选；语言、人数、平台和购买条件仍需逐项核验。排序分数不是匹配概率。
           {!run && capabilities?.retrieval_mode === "hybrid"

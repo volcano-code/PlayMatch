@@ -2321,6 +2321,33 @@
       },
       "RunInput": {
         "properties": {
+          "parent_run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Run Id"
+          },
+          "release_player_count": {
+            "type": "boolean",
+            "title": "Release Player Count",
+            "default": false
+          },
+          "rerank": {
+            "type": "boolean",
+            "title": "Rerank",
+            "default": false
+          },
+          "personalize": {
+            "type": "boolean",
+            "title": "Personalize",
+            "default": false
+          },
           "query": {
             "type": "string",
             "maxLength": 2000,
@@ -2355,6 +2382,7 @@
             "default": true
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "query"
