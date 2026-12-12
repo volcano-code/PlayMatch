@@ -1,6 +1,6 @@
 # PlayMatch
 
-> **当前研发增量为 v0.9 P1.4 多来源资料审核**。操作员可以[采集候选、只读预览、按摘要确认写入](docs/metadata-review-v09.md)。默认推荐目录仍为 48 款。新增验收使用合成 HTTP 响应，真实 Steam/RAWG 采集留待 P1.5。
+> **v0.9 P1.5 已完成 Steam Store 小样本验证**。在隔离库对 5 个 AppID 采集、审核并刷新，新增 3 款，保留 2 款人工资料。默认推荐目录仍为 48 款。见[操作步骤与结果](docs/metadata-sample-v09.md)。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -143,7 +143,7 @@ docker compose --profile catalog-sync --profile metadata-enrichment up --build -
 docker compose logs -f catalog-sync metadata-enrichment
 ```
 
-如果暂时没有 Steam Web API Key，可先对已有 `steam_directory_apps` 记录运行 Metadata worker；Steam Store 主资料查询本身不需要 Steam API Key。要新增 Steam 身份，仍需启用 catalog-sync。
+如果暂时没有 Steam Web API Key，可先对已有 `steam_directory_apps` 记录运行 Metadata worker；Steam Store 主资料查询本身不需要 Steam API Key。运行库新增 Steam 身份仍需启用 catalog-sync。仅做隔离验证可用[样本工具](docs/metadata-sample-v09.md)，它不会推进同步游标。
 
 RAWG 的免费计划条款目前要求非商业使用并在使用其数据/图片的页面署名和链接；若项目未来商业化，应先核实并取得适用商业授权。参见 [RAWG API 计划和条款](https://rawg.io/apidocs)。
 
@@ -254,6 +254,7 @@ flowchart TD
 - [v0.9 P1.3 资料质量观测](docs/metadata-quality-v09.md)
 - [v0.9 P1.4 多来源资料审核](docs/metadata-review-v09.md)
 - [v0.9 P1.4 验收记录](docs/validation-v09-p1-4.md)
+- [v0.9 P1.5 Steam Store 小样本](docs/metadata-sample-v09.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 
@@ -262,7 +263,7 @@ flowchart TD
 当前核心产品基线为 v0.8，v0.9 正在推进多数据源 Metadata Engine。后续计划按以下顺序推进：
 
 1. **P0 工程基线对齐**：修复文档、运行模式、环境配置和验收说明之间的漂移。
-2. **P1 真实数据验收**：先验收 Steam Store 小批量资料，再配置 RAWG Key 做精确链接补充；IGDB 仅作为可选 provider。
+2. **P1 真实数据验收**：Steam Store 小样本已验收。RAWG 精确链接补充另需密钥和使用许可；IGDB 仅作为可选 provider。
 3. **P2 推荐引擎升级**：在保留 BM25 基线的前提下，实验 Dense Retrieval、Reranker、多轮需求澄清和个性化排序。
 4. **P3 独立评测**：建立独立查询与人工标注集，报告检索/排序质量、硬约束违规、延迟与成本。
 5. **P4 产品化**：完善地区价格覆盖、监控、备份恢复、账号找回与生产部署。

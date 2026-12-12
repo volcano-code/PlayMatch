@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import re
 import time
 from collections.abc import Callable
@@ -235,7 +236,12 @@ def normalize_steam_app(
             "name": title,
             "description": description,
             "genres": _labels(raw, "genres", "description", 30),
-            "categories": _labels(raw, "categories", "description", 60),
+            # Untranslated Steam localization keys are not searchable themes.
+            "categories": [
+                label
+                for label in _labels(raw, "categories", "description", 60)
+                if not label.casefold().startswith("#category_")
+            ],
             "supported_languages": plain_text(
                 raw.get("supported_languages", ""), limit=5000
             ).casefold(),
@@ -404,10 +410,66 @@ def render_steam_facts(facts: dict, observed_at: str, *, review: bool = False) -
     }
 
 
+async def _get_metadata_json(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    params: dict,
+    timeout: float,
+    provider: str,
+    observer: MetadataObservation | None,
+) -> dict:
+    """Check status before reading so broken error bodies cannot mask a 429 or 403."""
+    with observe_request(observer, provider) as sample:
+        try:
+            async with client.stream(
+                "GET",
+                url,
+                params=params,
+                headers={"Accept": "application/json"},
+                timeout=timeout,
+                follow_redirects=False,
+            ) as response:
+                if response.status_code == 429:
+                    raise ProviderRequestError("rate_limited")
+                if response.status_code in {401, 403}:
+                    raise ProviderRequestError("authentication_failed")
+                if response.status_code != 200:
+                    raise ProviderRequestError("provider_unavailable")
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
+                        raise ProviderRequestError("response_too_large")
+                    body.extend(chunk)
+            payload = json.loads(body)
+        except httpx.TimeoutException:
+            # Preserve RAWG's established optional-network failure classification.
+            code = "timeout" if provider == "steam_store" else "network_unavailable"
+            raise ProviderRequestError(code) from None
+        except httpx.HTTPError:
+            raise ProviderRequestError("network_unavailable") from None
+        except (ValueError, RecursionError):
+            sample.outcome = "invalid_json"
+            raise ProviderRequestError("invalid_response") from None
+        if not isinstance(payload, dict):
+            raise ProviderRequestError("invalid_response")
+        return payload
+
+
 class SteamStoreClient:
     """Bounded best-effort client for Steam Store AppDetails (not an official Web API)."""
 
-    def __init__(self, client: httpx.AsyncClient | None = None, *, timeout: float = 10.0):
+    def __init__(
+        self,
+        client: httpx.AsyncClient | None = None,
+        *,
+        timeout: float = 10.0,
+        spacing_seconds: float = 0.5,
+    ):
+        self.timeout = timeout
+        self.spacing_seconds = spacing_seconds
+        self._gate = asyncio.Lock()
+        self._next_request = 0.0
         self._owned = client is None
         self._client = client or httpx.AsyncClient(
             follow_redirects=False, trust_env=False, timeout=timeout
@@ -425,58 +487,45 @@ class SteamStoreClient:
             await self._client.aclose()
 
     async def lookup_batch(self, appids: list[int]) -> dict[int, dict]:
-        if not appids or len(appids) > MAX_APPIDS_PER_BATCH:
+        if not isinstance(appids, list) or not 1 <= len(appids) <= MAX_APPIDS_PER_BATCH:
             raise ValueError("Steam Store batch must contain 1..10 AppIDs")
-        if len(appids) != len(set(appids)) or any(
-            type(appid) is not int or not 0 < appid <= 4294967295 for appid in appids
-        ):
+        if any(type(appid) is not int or not 0 < appid <= 4294967295 for appid in appids) or len(
+            set(appids)
+        ) != len(appids):
             raise ValueError("Invalid Steam AppID batch")
-        with observe_request(self._observer, "steam_store") as sample:
-            try:
-                response = await self._client.get(
-                    STEAM_APPDETAILS_URL,
-                    params={
-                        "appids": ",".join(str(value) for value in appids),
-                        "l": "english",
-                        "cc": "us",
-                    },
-                    headers={"Accept": "application/json"},
-                    timeout=10.0,
-                )
-                if response.status_code == 429:
-                    raise ProviderRequestError("rate_limited")
-                if response.status_code in {401, 403}:
-                    raise ProviderRequestError("authentication_failed")
-                if response.status_code != 200:
-                    raise ProviderRequestError("provider_unavailable")
-                if len(response.content) > MAX_RESPONSE_BYTES:
-                    raise ProviderRequestError("response_too_large")
-                payload = response.json()
-            except ProviderRequestError:
-                raise
-            except httpx.HTTPError:
-                raise ProviderRequestError("network_unavailable") from None
-            except (ValueError, UnicodeDecodeError):
-                sample.outcome = "invalid_json"
-                raise ProviderRequestError("invalid_response") from None
-            if not isinstance(payload, dict):
-                raise ProviderRequestError("invalid_response")
+        # A worker batch is a logical unit. AppDetails can reject requests for
+        # multiple full records. Abort on the first HTTP error without retrying.
         result = {}
-        for appid in appids:
-            entry = payload.get(str(appid))
-            if not isinstance(entry, dict) or entry.get("success") is not True:
-                result[appid] = {"error": "unmatched"}
-                continue
-            data = entry.get("data")
-            if (
-                not isinstance(data, dict)
-                or type(data.get("steam_appid")) is not int
-                or data.get("steam_appid") != appid
-            ):
-                result[appid] = {"error": "identity_conflict"}
-                continue
-            result[appid] = {"data": data}
+        async with self._gate:
+            for appid in appids:
+                delay = self._next_request - time.monotonic()
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                self._next_request = time.monotonic() + self.spacing_seconds
+                result[appid] = await self._lookup(appid)
         return result
+
+    async def _lookup(self, appid: int) -> dict:
+        payload = await _get_metadata_json(
+            self._client,
+            STEAM_APPDETAILS_URL,
+            params={"appids": str(appid), "l": "english", "cc": "us"},
+            timeout=self.timeout,
+            provider="steam_store",
+            observer=self._observer,
+        )
+        entry = payload.get(str(appid))
+        if not isinstance(entry, dict) or entry.get("success") is not True:
+            return {"error": "unmatched"}
+        data = entry.get("data")
+        if (
+            not isinstance(data, dict)
+            or type(data.get("steam_appid")) is not int
+            or data.get("steam_appid") != appid
+        ):
+            return {"error": "identity_conflict"}
+        # Do not extend the first item's freshness by the time later requests take.
+        return {"data": data, "observed_at": datetime.now(UTC).isoformat()}
 
 
 class RAWGClient:
@@ -522,33 +571,14 @@ class RAWGClient:
             if delay:
                 await asyncio.sleep(delay)
             self._next_request = time.monotonic() + self.spacing_seconds
-        with observe_request(self._observer, "rawg") as sample:
-            try:
-                response = await self._client.get(
-                    f"{RAWG_BASE_URL}{path}",
-                    params={**params, "key": self.api_key},
-                    headers={"Accept": "application/json"},
-                    timeout=self.timeout,
-                )
-                if response.status_code == 429:
-                    raise ProviderRequestError("rate_limited")
-                if response.status_code in {401, 403}:
-                    raise ProviderRequestError("authentication_failed")
-                if response.status_code != 200:
-                    raise ProviderRequestError("provider_unavailable")
-                if len(response.content) > MAX_RESPONSE_BYTES:
-                    raise ProviderRequestError("response_too_large")
-                payload = response.json()
-            except ProviderRequestError:
-                raise
-            except httpx.HTTPError:
-                raise ProviderRequestError("network_unavailable") from None
-            except (ValueError, UnicodeDecodeError):
-                sample.outcome = "invalid_json"
-                raise ProviderRequestError("invalid_response") from None
-            if not isinstance(payload, dict):
-                raise ProviderRequestError("invalid_response")
-        return payload
+        return await _get_metadata_json(
+            self._client,
+            f"{RAWG_BASE_URL}{path}",
+            params={**params, "key": self.api_key},
+            timeout=self.timeout,
+            provider="rawg",
+            observer=self._observer,
+        )
 
     async def lookup_by_steam_id(self, appid: int, title: str) -> dict | None:
         self.last_rejection_reason = None
@@ -608,7 +638,10 @@ class SteamRawgMetadataProvider:
         self.rawg = rawg_client or (RAWGClient(rawg_api_key) if rawg_api_key else None)
         self._owns_steam = steam_client is None
         self._owns_rawg = rawg_client is None and self.rawg is not None
-        self.request_reservation = 1 + (50 if self.rawg and self.rawg.configured else 0)
+        # Per AppID: one Steam request, plus up to one search, three store
+        # lookups and a detail request when RAWG is enabled.
+        self.request_units_per_app = 6 if self.rawg and self.rawg.configured else 1
+        self.request_reservation = MAX_APPIDS_PER_BATCH * self.request_units_per_app
         self._observer: MetadataObservation | None = None
 
     def set_observer(self, observer: MetadataObservation | None) -> None:
@@ -652,7 +685,6 @@ class SteamRawgMetadataProvider:
                 )
                 self._skip_rawg()
             raise
-        observed_at = datetime.now(UTC).isoformat()
         output = {}
         for appid in appids:
             entry = steam_results[appid]
@@ -662,6 +694,7 @@ class SteamRawgMetadataProvider:
                 output[appid] = entry
                 continue
             data = entry["data"]
+            observed_at = entry.get("observed_at") or datetime.now(UTC).isoformat()
             # Count Steam's own fields before an optional supplement can add any.
             primary, primary_error = normalize_steam_app(
                 data, appid, observed_at, review_facts=self.review_facts

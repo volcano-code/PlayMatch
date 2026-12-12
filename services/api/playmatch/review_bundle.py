@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from playmatch.catalog_import import MAX_FILE_BYTES, digest
+from playmatch.metadata_http import validate_attempts
 from playmatch.metadata_observation import known_fields
 from playmatch.metadata_quality import safe_counts
 from playmatch.providers.metadata_sources import render_steam_facts
@@ -14,7 +15,7 @@ from playmatch.review_collection import validate_item
 
 CANDIDATE = "playmatch_metadata_candidate"
 REVIEW = "playmatch_metadata_review"
-POLICY = "steam-store-rawg-v1"
+POLICIES = {1: "steam-store-rawg-v1", 2: "steam-store-rawg-v2"}
 ACTIONS = ("inserted", "updated", "preserved", "unchanged", "rejected")
 _COMMON = {"kind", "schema_version", "policy", "sha256", "created_at"}
 
@@ -77,10 +78,11 @@ def _expiry(items, created, seconds):
 
 
 def seal(kind, **fields):
+    version = fields["candidate"]["schema_version"] if kind == REVIEW else 2
     data = {
         "kind": kind,
-        "schema_version": 1,
-        "policy": POLICY,
+        "schema_version": version,
+        "policy": POLICIES[version],
         "created_at": datetime.now(UTC).isoformat(),
         **fields,
     }
@@ -92,8 +94,8 @@ def _check_header(obj, kind, fields):
         set(obj) != _COMMON | fields
         or obj["kind"] != kind
         or type(obj["schema_version"]) is not int
-        or obj["schema_version"] != 1
-        or obj["policy"] != POLICY
+        or obj["schema_version"] not in POLICIES
+        or obj["policy"] != POLICIES[obj["schema_version"]]
     ):
         raise ReviewError("unsupported_bundle")
     if digest({k: v for k, v in obj.items() if k != "sha256"}) != obj["sha256"]:
@@ -124,6 +126,15 @@ def _coverage(items):
             if primary["horror"] == "unknown" and payload["horror"] == "yes":
                 rawg["horror"] += 1
     return {"steam_store": steam, "rawg": rawg}
+
+
+def _valid_steam_requests(version, row, total):
+    if version == 1:
+        return row["requests"] == 1
+    # Transport/protocol errors abort the entire collection at the failing request.
+    if row["failed"]:
+        return row["failed"] == 1 and row["accepted"] == 0 and 1 <= row["requests"] <= total
+    return row["requests"] == total
 
 
 def _check_observations(obj):
@@ -157,7 +168,7 @@ def _check_observations(obj):
             or (
                 provider == "steam_store"
                 and (
-                    row["requests"] != 1
+                    not _valid_steam_requests(obj["schema_version"], row, len(items))
                     or row["skipped"]
                     or (count and not row["succeeded"])
                     or {k: v for k, v in row["reasons"].items() if k.startswith("record:")}
@@ -174,11 +185,10 @@ def _check_observations(obj):
 
 
 def _check_candidate(obj):
-    created = _check_header(
-        obj,
-        CANDIDATE,
-        {"mode", "provider", "scope", "observations", "items", "refresh_seconds", "expires_at"},
-    )
+    fields = {"mode", "provider", "scope", "observations", "items", "refresh_seconds", "expires_at"}
+    if obj.get("schema_version") == 2:
+        fields.add("http_attempts")
+    created = _check_header(obj, CANDIDATE, fields)
     items, seconds = obj["items"], obj["refresh_seconds"]
     if (
         obj["mode"] not in {"synthetic", "live"}
@@ -199,6 +209,8 @@ def _check_candidate(obj):
     if obj["expires_at"] != _expiry(items, created, seconds):
         raise ReviewError("invalid_expiry")
     _check_observations(obj)
+    if obj["schema_version"] == 2:
+        validate_attempts(obj["http_attempts"], obj["observations"], items)
     return created
 
 
@@ -214,6 +226,8 @@ def validate_bundle(obj: dict, *, review: bool = False) -> None:
             raise ReviewError("invalid_target")
         if _check_candidate(obj["candidate"]) > created:
             raise ReviewError("invalid_timestamp")
+        if obj["schema_version"] != obj["candidate"]["schema_version"]:
+            raise ReviewError("unsupported_bundle")
         # The full plan, including every precondition, must also match a recomputation
         # under lock. Never take a write decision from the submitted plan.
         plan = obj["plan"]
@@ -243,6 +257,7 @@ def make_candidate(
     *,
     mode: str,
     provider: str,
+    attempts: list[dict],
     refresh_seconds: int = 604800,
 ) -> dict:
     created = datetime.now(UTC)
@@ -254,6 +269,7 @@ def make_candidate(
             provider=provider,
             scope="collection",
             observations=observations,
+            http_attempts=attempts,
             items=items,
             refresh_seconds=refresh_seconds,
             expires_at=_expiry(items, created, refresh_seconds),

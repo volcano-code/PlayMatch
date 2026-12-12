@@ -1,7 +1,6 @@
 """Real storage, locks and worker with synthetic Steam Store / RAWG HTTP responses."""
 
 import asyncio
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -11,7 +10,6 @@ import httpx
 import pytest
 from playmatch import metadata_review
 from playmatch.config import Settings
-from playmatch.database import Database
 from playmatch.metadata_enrichment import MetadataEnricher
 from playmatch.metadata_review import apply_review, preview
 from playmatch.models import (
@@ -34,46 +32,26 @@ from playmatch.review_bundle import ReviewError, make_candidate
 from playmatch.review_collection import collect_batch
 from playmatch.search_terms import postings
 from playmatch.semantic_index import build_index, index_status
-from sqlalchemy import event, insert, select, text
-from sqlalchemy.engine import Engine, make_url
+from sqlalchemy import event, insert, select
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 
 
 @pytest.fixture
-def db(tmp_path):
-    url = os.getenv("METADATA_REVIEW_TEST_DATABASE_URL")
-    admin = None
-    if url:
-        if os.getenv("PLAYMATCH_ALLOW_DISPOSABLE_DB") != "yes":
-            raise RuntimeError("Explicit disposable database permission required")
-        assert make_url(url).get_backend_name() == "postgresql"
-        schema = "pm_review_" + uuid4().hex
-        admin = Database(url)
-        with admin.engine.begin() as connection:
-            connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-        url = make_url(url).update_query_dict({"options": "-csearch_path=" + schema})
-    db = Database(url or f"sqlite:///{tmp_path / 'review.sqlite'}")
-    try:
-        db.migrate()
-        with db.sessions() as session, session.begin():
-            for appid in (101, 102):
-                session.add(
-                    SteamDirectoryApp(
-                        appid=appid,
-                        name=f"Fixture {appid}",
-                        name_normalized=f"fixture {appid}",
-                        source_modified=100,
-                        first_seen=100,
-                        last_seen=100,
-                    )
+def db(review_db):
+    with review_db.sessions() as session, session.begin():
+        for appid in (101, 102):
+            session.add(
+                SteamDirectoryApp(
+                    appid=appid,
+                    name=f"Fixture {appid}",
+                    name_normalized=f"fixture {appid}",
+                    source_modified=100,
+                    first_seen=100,
+                    last_seen=100,
                 )
-        yield db
-    finally:
-        db.close()
-        if admin:
-            with admin.engine.begin() as connection:
-                connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-            admin.close()
+            )
+    return review_db
 
 
 @pytest.fixture
@@ -106,9 +84,16 @@ def batch(*appids, rawg=False, description="observatory", dlc=None):
             "/games/42/stores": {"results": [{"url": "https://store.steampowered.com/app/101/"}]},
             "/games/42": {"id": 42, "slug": "fixture", "tags": [{"name": "Horror"}]},
         }
-    items, observations = asyncio.run(collect_batch(list(appids), fixture=fixture))
+    attempts = []
+    items, observations = asyncio.run(
+        collect_batch(list(appids), fixture=fixture, attempts=attempts)
+    )
     return make_candidate(
-        items, observations, mode="synthetic", provider="steam_rawg" if rawg else "steam_store"
+        items,
+        observations,
+        attempts=attempts,
+        mode="synthetic",
+        provider="steam_rawg" if rawg else "steam_store",
     )
 
 

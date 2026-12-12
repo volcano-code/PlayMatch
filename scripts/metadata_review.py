@@ -61,11 +61,15 @@ async def collect(args, settings):
     key = settings.rawg_api_key.get_secret_value().strip() if args.with_rawg else ""
     if args.with_rawg and not key:
         raise ReviewError("rawg_not_configured")
+    attempts = []
     async with asyncio.timeout(90):
-        items, observations = await collect_batch(args.appid, fixture=fixture, rawg_key=key)
+        items, observations = await collect_batch(
+            args.appid, fixture=fixture, rawg_key=key, attempts=attempts
+        )
     return make_candidate(
         items,
         observations,
+        attempts=attempts,
         mode="live" if args.live else "synthetic",
         provider="steam_rawg" if "rawg" in observations else "steam_store",
         refresh_seconds=settings.metadata_refresh_seconds,

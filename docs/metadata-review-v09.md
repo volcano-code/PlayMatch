@@ -37,14 +37,18 @@ DATABASE_URL="sqlite:///$demo/demo.db" uv run python scripts/metadata_review.py 
 | preview | 无 | 只读已迁移的 `DATABASE_URL`，不创建目录或数据库 | 不覆盖已有审核包，终端显示摘要和计划 |
 | apply | 无 | 事务内复核后按计划写入，失败整批回滚 | 终端输出与数据库保存相同的 JSON 回执 |
 
-- 每次重复传入 1 至 10 个不同的 `--appid`，取值 1 至 4294967295。Steam Store 主请求一次，单次超时 10 秒。仅在明确传入 `--live --with-rawg` 并配置 `RAWG_API_KEY` 时追加真实 RAWG 搜索、最多三个商店链接查询和一次详情请求，每 AppID 最多五次，单次超时 8 秒。整批最大 51 次 HTTP，90 秒总时限。主来源请求失败按条记录拒绝，整批超时则不发布文件。合成 fixture 是否带 `rawg` 决定是否模拟补充。
-- 自动 worker 的启用、额度、游标和心跳不参与此流程。手工 live 采集不会预留 worker 的日预算，请先确认调用权限、额度和署名要求。真实小样本验收属于 P1.5。商店接口的真实批量响应仍待核对，先验证一个已有官方同步身份的 AppID。IGDB 继续使用 `scripts/collect_igdb.py` 与 `scripts/import_catalog.py`。
+- 每次重复传入 1 至 10 个不同的 `--appid`，取值 1 至 4294967295。Steam Store 每个 AppID 顺序请求一次，间隔至少 0.5 秒，HTTP 超时设为 10 秒。仅在明确传入 `--live --with-rawg` 并配置 `RAWG_API_KEY` 时追加真实 RAWG 搜索、最多三个商店链接查询和一次详情请求，每 AppID 最多五次，单次超时 8 秒。Steam 单独最多 10 次，带 RAWG 最多 60 次，整批总时限 90 秒。非本体等单项拒绝不影响其他条目。主来源网络、状态码或协议失败时停止后续请求，整批记录拒绝。整批超时不发布文件。合成 fixture 是否带 `rawg` 决定是否模拟补充。
+- 自动 worker 的启用、额度、游标和心跳不参与此流程。手工 live 采集不会预留 worker 的日预算，请先确认调用权限、额度和署名要求。商店端点实测与隔离库验证见 [P1.5](metadata-sample-v09.md)。IGDB 继续使用 `scripts/collect_igdb.py` 与 `scripts/import_catalog.py`。
 - 采集读取 `METADATA_REFRESH_SECONDS`，范围 3600 至 2592000 秒，默认 604800 秒。每条有效期从观测时刻起算，整个包在最早一条到期时失效。预览和应用不延期。缺少已同步身份的条目不自动创建身份。演示身份只能留在测试库，CLI 应用合成包还须显式加 `--allow-synthetic`。
 - 审核文件包含游戏描述、证据和来源投影。请放在本地受限目录，如已忽略的 `.state/`，避免提交真实审核数据。命令只接收非机密的审核 key，数据库连接与真实凭证由环境提供。输出通过同目录临时文件、fsync 和不可覆盖的原子硬链接发布。
 
 ## 如何读审核包
 
-版本 1 使用 `playmatch_metadata_candidate` 和 `playmatch_metadata_review` 两个 kind，策略为 `steam-store-rawg-v1`。文件限 2,000,000 字节，UTF-8 JSON，拒绝重复键、非有限数值、类型错配和未声明字段。每层仅排除自己顶层的 `sha256`，对 Python JSON 的排序键、紧凑分隔符、保留 Unicode 的 UTF-8 编码计算 SHA-256。数组顺序有意义，外层包含内层完整摘要。审核 key 为 1 至 100 个 ASCII 字母、数字或 `_.:-`。
+新采集使用版本 2，保留 `playmatch_metadata_candidate` 和 `playmatch_metadata_review` 两个 kind，策略为 `steam-store-rawg-v2`。上面的历史样例是版本 1，仍按原 `steam-store-rawg-v1` 的单次主请求规则校验、预览和重放。两层版本不能混用。
+
+`candidate.http_attempts` 按顺序保存来源、Steam 请求的 AppID、状态码、编码以及读完的响应体字节数和 SHA-256。没有收到响应时状态码为空。未读完时字节数与摘要为空。记录不含请求 URL、请求头或响应正文。合成模式记录的是本地 MockTransport 编码的响应，不能证明曾访问上游。
+
+文件限 2,000,000 字节，UTF-8 JSON，拒绝重复键、非有限数值、类型错配和未声明字段。每层仅排除自己顶层的 `sha256`，对 Python JSON 的排序键、紧凑分隔符、保留 Unicode 的 UTF-8 编码计算 SHA-256。数组顺序有意义，外层包含内层完整摘要。审核 key 为 1 至 100 个 ASCII 字母、数字或 `_.:-`。
 
 `candidate.items` 逐项携带拒绝码，或 `facts`、`payload`、`sources` 和 UTC 观测时刻。离线复算身份、字段、evidence 及来源摘要。Steam 必须是对应 AppID 的 Windows 游戏本体。RAWG 必须返回唯一、准确的 HTTPS Steam 商店身份，失败时保留合格主资料。语言、合作与恐怖信息缺失时保留 unknown。摘要只能校验审核内容的一致性，无法证明供应商真实出具了输入。只批准来自可信采集过程且经人工核对的文件。
 
