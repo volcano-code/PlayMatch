@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "name": "playmatch-p3-v1",
+  "baseline_commit": "ee065e26ce0a2b8cf0f2c309b5f2d088f37218a7",
+  "catalog_sha256": "20a335f6081514026fe56608b59dc993e94d5fae31f62d1431116c819fef6eec",
+  "development_sha256": {
+    "rules-dev-v1.json": "e31f38c7601e86864c031dc75126a7b0adf8445486230ccf17d0064399ddaafd",
+    "catalog-challenge-v06.json": "a8020480f86c039137e9a9a1a8391e6bdd04dfe22aeb406c46829cc312e9bc56"
+  },
+  "discovery_origin": "agent_without_repository_or_rankings",
+  "constraint_origin": "developer_catalog_predicates",
+  "protocol": {
+    "repeats": 3,
+    "warmups": 1,
+    "cutoffs": [
+      1,
+      3,
+      5
+    ],
+    "positive_mean_grade": 2,
+    "reviewers": 2,
+    "grade_range": [
+      0,
+      3
+    ],
+    "limits": [
+      256,
+      32
+    ],
+    "modes": [
+      "bm25",
+      "indexed_hybrid"
+    ],
+    "rerank": [
+      false,
+      true
+    ],
+    "personalize": false,
+    "country": "CN",
+    "min_score": 0.65,
+    "encoder_revision": "75c43b069aac4d136ba6bc1122f995fedcfd2781"
+  },
+  "cases": [
+    {
+      "id": "q-01",
+      "kind": "discovery",
+      "split": "calibration",
+      "family": "seasonal-keepsakes",
+      "query": "想在小镇上慢慢过完四季，把每个季节捡到的小东西陈列在家里。"
+    },
+    {
+      "id": "q-02",
+      "kind": "discovery",
+      "split": "calibration",
+      "family": "conflicting-loyalties",
+      "query": "如果故事里两边的人我都挺喜欢，偏偏又得选一边帮忙，我会很想知道后来怎样了。"
+    },
+    {
+      "id": "q-03",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "factory-bottlenecks",
+      "query": "想看着原料一路变成成品，哪里堵住了就挪几台机器，直到整条线跑顺。"
+    },
+    {
+      "id": "q-04",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "vertical-ruins",
+      "query": "喜欢在废墟里边打边往高处爬，最后从塔顶一眼认出自己走过的路。"
+    },
+    {
+      "id": "q-05",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "tactical-retreat",
+      "query": "最近对打仗时怎么撤退很感兴趣，想试着用地形和佯攻给主力争取时间。"
+    },
+    {
+      "id": "q-06",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "kitchen-chaos",
+      "query": "想和朋友从手忙脚乱地互相挡路，慢慢练到光看对方站哪儿就知道该接什么活。"
+    },
+    {
+      "id": "q-07",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "linguistic-deciphering",
+      "query": "想去一个看不懂当地文字的地方，靠路牌和人们的反应一点点猜出词义。"
+    },
+    {
+      "id": "q-08",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "quiet-stalking",
+      "query": "我能蹲在草里等很久，就为了拍到野生动物做出平时很少见的动作。"
+    },
+    {
+      "id": "q-09",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "rhythmic-flow",
+      "query": "下班回来脑子还在想工作，想跟着鼓点敲一阵，打到手比脑子先记住节奏。"
+    },
+    {
+      "id": "q-10",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "forensic-timeline",
+      "query": "想翻翻一群人留下的聊天记录和照片，拼出聚会那晚到底发生了什么。"
+    },
+    {
+      "id": "q-11",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "precision-driving",
+      "query": "我挺享受反复跑同一段山路，每次把刹车点往后挪一点，看看能快多少。"
+    },
+    {
+      "id": "q-12",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "physical-contraptions",
+      "query": "想拿绳子、轮子和木板拼些奇怪的装置，看看它们能以多离谱的姿势过河。"
+    },
+    {
+      "id": "q-13",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "comic-improvisation",
+      "query": "想体验一下上台演喜剧，得看台下观众的反应临时改包袱，冷场了还得想办法救回来。"
+    },
+    {
+      "id": "q-14",
+      "kind": "discovery",
+      "split": "holdout",
+      "family": "archival-restoration",
+      "query": "小时候最爱看人修旧东西，想亲手把一件满是锈迹的老物件拆开洗净再装回去。"
+    },
+    {
+      "id": "c-01",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "interface-only",
+      "query": "我只看得懂中文界面，题材随意。",
+      "requirements": {
+        "chinese_support": "verified"
+      }
+    },
+    {
+      "id": "c-02",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "remote-only",
+      "query": "我俩住在不同城市，得有在线合作模式。",
+      "requirements": {
+        "coop": "online"
+      }
+    },
+    {
+      "id": "c-03",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "shared-screen-language",
+      "query": "客厅只有一台电脑，想找有中文界面的本地合作游戏。",
+      "requirements": {
+        "coop": "local",
+        "chinese_support": "verified"
+      }
+    },
+    {
+      "id": "c-04",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "remote-language",
+      "query": "和异地同学在线合作，菜单得有中文。",
+      "requirements": {
+        "coop": "online",
+        "chinese_support": "verified"
+      }
+    },
+    {
+      "id": "c-05",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "remote-no-survival",
+      "query": "想在线合作，唯独不要生存玩法。",
+      "requirements": {
+        "coop": "online",
+        "excluded_themes": [
+          "生存"
+        ]
+      }
+    },
+    {
+      "id": "c-06",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "feedback-language",
+      "query": "给我找带中文界面的游戏，跳过我标记排除的那几款。",
+      "requirements": {
+        "chinese_support": "verified"
+      },
+      "forbidden_ids": [
+        "steam-413150",
+        "steam-620",
+        "steam-1086940"
+      ]
+    },
+    {
+      "id": "c-07",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "unsupported-console",
+      "query": "只用 Xbox 玩，能列一下有支持记录的作品吗？",
+      "requirements": {
+        "platform": "Xbox"
+      }
+    },
+    {
+      "id": "c-08",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "group-size",
+      "query": "周末有五人要在线合作，人数必须能容纳。",
+      "requirements": {
+        "coop": "online",
+        "players": 5
+      }
+    },
+    {
+      "id": "c-09",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "safe-content",
+      "query": "家里有人怕受惊，拒绝恐怖内容。",
+      "requirements": {
+        "horror": "no"
+      }
+    },
+    {
+      "id": "c-10",
+      "kind": "constraint",
+      "split": "diagnostic",
+      "family": "solo-evidence",
+      "query": "希望明确写有单人模式，免得买了之后找不到人一起玩。",
+      "requirements": {
+        "single_player": true
+      }
+    }
+  ]
+}

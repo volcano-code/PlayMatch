@@ -342,3 +342,38 @@ No public HTTP contract changes or new database migration are required.
   to SQL and BM25 with a partial result. Migration 0011 binds the active
   snapshot to the search revision and checksum manifest. Earlier snapshots
   require reactivation for large catalogs. No new public model endpoints.
+
+## v0.9 P3 offline evaluation contract
+
+- Freeze evals/p3-v1.json before evaluating any P3 ranking. Canonical SHA-256
+  covers the protocol, split and query text plus release and development set
+  digests. Refuse normalized duplicates, reused development queries, family
+  leakage and snapshot drift. Preserve the P2 engine unchanged.
+- All 14 discovery prompts are agent-authored in a separate context without
+  repository or result access. The first two are calibration, the remaining
+  12 are held out. Families are distinct within this set. Topic overlap with
+  development remains possible. Never present this as sampled user traffic.
+- Two separately shuffled review packs cover every discovery query against
+  the entire 48-game release. Pack IDs bind the freeze, slot, ordered review
+  content and catalog. No ranks, grades, engine identity or hidden game IDs
+  in the forms. Responses must have distinct anonymous IDs, one per slot,
+  explicit human attestation and integer grades 0–3 for every opaque pair.
+  Identity and independence remain self-attested. Keep filled responses private.
+- Until both reviews validate, human metrics are null. Use the mean of the
+  two grades. Mean >= 2 is relevant for full-catalog Recall and truncated
+  reciprocal rank. nDCG uses gain 2^mean - 1 with log2(rank+1) discount.
+  Compute macro averages at 1, 3 and 5 separately per split. Report denominator
+  counts. Exclude zero-positive cases for Recall/MRR and zero-IDCG cases for
+  nDCG. Empty rankings score zero whenever the denominator is defined.
+- Ten separate constraint probes use frozen predicates on all catalog records.
+  A result missing required evidence is a violation. Report both violated
+  queries / all probes and violating rows / returned rows. Report empty
+  output when eligible rows exist separately. Binary eligibility diagnostics
+  (3 or 0) cannot substitute for human relevance. Do not tune on these runs.
+- Run P2 full/bounded BM25 with/without evidence reranking and optionally
+  the pinned local indexed hybrid counterparts. No external requests, account
+  history, LLM or personalized ranking. Warm up each case once, measure three
+  repetitions, and reject ranking drift. Keep measurements separate from
+  reproducible content. Bind each arm to the complete ordered per-query IDs
+  by digest. Withhold ranking lists from reviewers. Recompute before scoring.
+- No change to the public HTTP API, OpenAPI, database or runtime defaults.
