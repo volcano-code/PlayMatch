@@ -117,7 +117,14 @@ export interface User {
   email: string;
   email_verified: boolean;
 }
+export interface PriceAlertCapabilities {
+  supported_price_countries: Country[];
+  consent_version: string;
+  consent_versions?: Partial<Record<Country, string>>;
+}
+
 export interface Capabilities {
+  price_alerts: PriceAlertCapabilities;
   account_email: "disabled" | "configured";
   catalog_mode: "curated_starter" | "igdb" | "mixed";
   retrieval_mode: "keyword_baseline" | "bm25" | "hybrid" | "indexed_hybrid";
@@ -144,8 +151,8 @@ export interface Capabilities {
 export interface WatchItem {
   game: Game;
   target_minor: number | null;
-  currency: string;
-  country: string;
+  currency: Currency;
+  country: Country;
   monitoring_status: "not_enabled";
   alert: PriceAlertState;
   created_at: string;
@@ -180,8 +187,12 @@ export interface NotificationItem {
     game_title: string;
     price_minor: number;
     target_minor: number;
-    currency: "USD";
-    country: "US";
+    currency: Currency;
+    country: Country;
+    provider: PriceProvider;
+    steam_app_id: number | null;
+    edition_scope: Offer["edition_scope"];
+    package_id: number | null;
     store: string;
     offer_url: string;
     observed_at: string;

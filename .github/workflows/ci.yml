@@ -88,7 +88,7 @@ jobs:
           PLAYMATCH_ALLOW_DISPOSABLE_DB: 'yes'
         run: |
           uv run python -c "import psycopg; c=psycopg.connect('postgresql://playmatch:ci-only-password@127.0.0.1:5432/playmatch_test', autocommit=True); c.execute('CREATE DATABASE notification_test'); c.close()"
-          uv run pytest services/api/tests/test_notifications_v05.py -q
+          uv run pytest services/api/tests/test_notifications_v05.py services/api/tests/test_cny_alerts.py -q
       - name: Verify Steam directory recovery against isolated PostgreSQL
         env:
           STEAM_TEST_DATABASE_URL: postgresql+psycopg://playmatch:ci-only-password@127.0.0.1:5432/steam_directory_test
@@ -187,7 +187,7 @@ jobs:
       - run: npm --prefix apps/web run build
       - run: npm --prefix tests/e2e ci
       - run: npx --prefix tests/e2e playwright install --with-deps chromium
-      # These specs create five accounts. Start a new API process so retries
+      # Run notification flows with a dedicated account quota. Start a new API process so retries
       # cannot consume the other specs' shared loopback registration quota.
       - name: Browser flows with separate notification registration quota
         run: |
@@ -214,7 +214,7 @@ jobs:
       - run: docker compose up --build -d --wait --wait-timeout 120
       - name: Check same-origin API proxy
         run: |
-          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["agent_mode"] == "rules"; assert d["supported_price_countries"] == ["US", "CN"]; assert d["price_alerts"]["supported_price_countries"] == ["US"]'
+          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["agent_mode"] == "rules"; assert d["supported_price_countries"] == ["US", "CN"]; assert d["price_alerts"]["supported_price_countries"] == ["US", "CN"]; assert d["price_alerts"]["consent_versions"]["CN"] == "observed-cny-inapp-v1"'
       - name: Check unobserved metadata quality through actual API proxy
         run: |
           curl --fail --silent http://127.0.0.1:3000/api/v1/catalog/enrichment/status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["metadata_provider"] == "steam_rawg"; assert d["quality"]["status"] == "not_observed"; assert d["quality"]["providers"] == []'

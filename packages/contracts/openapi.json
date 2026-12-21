@@ -1314,7 +1314,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "observed-usd-inapp-v1"
+                "enum": [
+                  "observed-usd-inapp-v1",
+                  "observed-cny-inapp-v1"
+                ]
               },
               {
                 "type": "null"
@@ -1409,6 +1412,9 @@
             "type": "object",
             "title": "Pricing Regions"
           },
+          "price_alerts": {
+            "$ref": "#/components/schemas/PriceAlertCapabilities"
+          },
           "supported_price_countries": {
             "items": {
               "type": "string",
@@ -1426,6 +1432,7 @@
         "required": [
           "account_email",
           "pricing_regions",
+          "price_alerts",
           "supported_price_countries"
         ],
         "title": "Capabilities"
@@ -2228,15 +2235,66 @@
           },
           "currency": {
             "type": "string",
-            "const": "USD",
+            "enum": [
+              "USD",
+              "CNY"
+            ],
             "title": "Currency",
             "default": "USD"
           },
           "country": {
             "type": "string",
-            "const": "US",
+            "enum": [
+              "US",
+              "CN"
+            ],
             "title": "Country",
             "default": "US"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cheapshark",
+              "steam_store"
+            ],
+            "title": "Provider",
+            "default": "cheapshark"
+          },
+          "steam_app_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steam App Id"
+          },
+          "edition_scope": {
+            "type": "string",
+            "enum": [
+              "listing",
+              "app",
+              "package"
+            ],
+            "title": "Edition Scope",
+            "default": "listing"
+          },
+          "package_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 4294967295.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Id"
           },
           "store": {
             "type": "string",
@@ -2537,6 +2595,74 @@
           "notices"
         ],
         "title": "OfferResponse"
+      },
+      "PriceAlertCapabilities": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "const": "own_query_observation",
+            "title": "Mode"
+          },
+          "channel": {
+            "type": "string",
+            "const": "in_app",
+            "title": "Channel"
+          },
+          "consent_version": {
+            "type": "string",
+            "const": "observed-usd-inapp-v1",
+            "title": "Consent Version"
+          },
+          "consent_versions": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "observed-usd-inapp-v1",
+                "observed-cny-inapp-v1"
+              ]
+            },
+            "propertyNames": {
+              "enum": [
+                "US",
+                "CN"
+              ]
+            },
+            "type": "object",
+            "title": "Consent Versions"
+          },
+          "supported_price_countries": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CN"
+              ]
+            },
+            "type": "array",
+            "title": "Supported Price Countries"
+          },
+          "automatic_price_polling": {
+            "type": "boolean",
+            "const": false,
+            "title": "Automatic Price Polling"
+          },
+          "external_email": {
+            "type": "boolean",
+            "const": false,
+            "title": "External Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "channel",
+          "consent_version",
+          "consent_versions",
+          "supported_price_countries",
+          "automatic_price_polling",
+          "external_email"
+        ],
+        "title": "PriceAlertCapabilities"
       },
       "PriceRegion": {
         "properties": {

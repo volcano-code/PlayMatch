@@ -1,6 +1,44 @@
-export const PRICE_ALERT_CONSENT = "observed-usd-inapp-v1";
-export const PRICE_ALERT_SCOPE =
-  "只在我主动点击“查价并检查提醒”后检查 USD 观测报价，不持续抓价、不发送邮件；版本与激活资格未核验，不代表保证可购买的最低价。每次开启最多提醒一次。";
+import type { Country, NotificationItem, PriceAlertCapabilities } from "./types.ts";
+
+const consentVersions = { US: "observed-usd-inapp-v1", CN: "observed-cny-inapp-v1" } as const;
+
+export function alertConsent(rules: PriceAlertCapabilities | undefined, country: Country) {
+  if (!rules?.supported_price_countries?.includes(country)) return undefined;
+  // Only the original US rule had a single, unscoped consent version.
+  const version =
+    country === "US" && rules.consent_versions === undefined
+      ? rules.consent_version
+      : rules.consent_versions?.[country];
+  return version === consentVersions[country] ? version : undefined;
+}
+
+export function priceAlertScope(country: Country) {
+  const source = country === "CN" ? "Steam 商店中国区 CNY" : "CheapShark 美国区 USD";
+  return `我同意主动查价时检查 ${source} 报价。达到或低于目标价时，每次开启最多提醒一次。版本与激活资格未核验。不持续抓价、不发送邮件。`;
+}
+
+export function steamObservationUrl(value: string, appId: number | null) {
+  if (!appId || !Number.isSafeInteger(appId) || appId <= 0) return undefined;
+  return value === `https://store.steampowered.com/app/${appId}/?cc=cn` ? value : undefined;
+}
+
+export function receiptUrl(receipt: NotificationItem["payload"]) {
+  if (
+    receipt.country === "CN" &&
+    receipt.currency === "CNY" &&
+    receipt.provider === "steam_store"
+  ) {
+    return steamObservationUrl(receipt.offer_url, receipt.steam_app_id);
+  }
+  if (
+    receipt.country === "US" &&
+    receipt.currency === "USD" &&
+    (receipt.provider === "cheapshark" || receipt.provider === undefined)
+  ) {
+    return notificationUrl(receipt.offer_url);
+  }
+  return undefined;
+}
 
 export function alertStateLabel(state: unknown): string {
   switch (state) {
@@ -22,9 +60,9 @@ export function alertStateLabel(state: unknown): string {
 export function priceCheckLabel(value: unknown): string {
   switch (value) {
     case "queued":
-      return "已观测到不高于目标价的报价，站内通知已排队；尚未确认投递。";
+      return "报价已达到目标，站内通知已排队，尚未确认投递。";
     case "above_target":
-      return "本次合格观测报价仍高于目标价，未生成通知。";
+      return "本次报价高于目标价，未生成通知。可稍后再查。";
     case "no_qualifying_offers":
       return "本次没有符合提醒范围的有效观测报价；没有把缺价当作免费。";
     case "unavailable":

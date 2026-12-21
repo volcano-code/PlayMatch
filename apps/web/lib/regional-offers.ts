@@ -1,10 +1,10 @@
 import { api } from "./api.ts";
-import { notificationUrl } from "./notification-labels.ts";
+import { notificationUrl, steamObservationUrl } from "./notification-labels.ts";
 import type { Country, Game, Offer, OfferResponse } from "./types.ts";
 
 type GameIdentity = Pick<Game, "id" | "steam_app_id">;
 
-export function editionLabel(offer: Offer) {
+export function editionLabel(offer: Pick<Offer, "edition_scope" | "package_id">) {
   if (
     offer.edition_scope === "package" &&
     offer.package_id !== null &&
@@ -24,8 +24,7 @@ export function activationLabel(status: Offer["activation_status"]) {
 
 export function offerUrl(offer: Offer, appId: number) {
   if (offer.provider === "cheapshark") return notificationUrl(offer.url);
-  const expected = `https://store.steampowered.com/app/${appId}/?cc=cn`;
-  return offer.url === expected ? expected : undefined;
+  return steamObservationUrl(offer.url, appId);
 }
 
 // Keep the drawer and comparison tied to the same game, store region and native currency.

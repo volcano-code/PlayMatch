@@ -20,11 +20,17 @@ from pydantic import ValidationError
 from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from playmatch.models import AlertLock, NotificationRecord, PriceAlertEvent, WatchRecord
+from playmatch.models import AlertLock, GameRecord, NotificationRecord, PriceAlertEvent, WatchRecord
 from playmatch.run_queue import database_now, now_iso
-from playmatch.schemas import AlertInput, NotificationPayload
+from playmatch.schemas import (
+    CONSENT_BY_COUNTRY,
+    PRICE_MARKETS,
+    AlertInput,
+    NotificationPayload,
+    OfferResponse,
+)
 
-CONSENT_VERSION = "observed-usd-inapp-v1"
+CONSENT_VERSION = CONSENT_BY_COUNTRY["US"]
 MAX_ATTEMPTS = 5
 LEASE_SECONDS = 30
 QUOTE_MAX_AGE = 120
@@ -72,7 +78,18 @@ def invalidate_alert(session, watch: WatchRecord):
     watch.monitoring_enabled = False  # Scheduled price monitoring is still not implemented.
 
 
-def configure_alert(session, user_id: str, game_id: str, body: AlertInput) -> WatchRecord:
+def _valid_target(watch: WatchRecord) -> bool:
+    return (
+        watch.country in CONSENT_BY_COUNTRY
+        and watch.currency == PRICE_MARKETS[watch.country][0]
+        and watch.target_minor is not None
+        and 0 <= watch.target_minor <= 1_000_000
+    )
+
+
+def configure_alert(
+    session, user_id: str, game_id: str, body: AlertInput, *, steam_cn_prices_enabled: bool = False
+) -> WatchRecord:
     lock_alerts(session)
     watch = session.scalar(
         select(WatchRecord)
@@ -85,69 +102,92 @@ def configure_alert(session, user_id: str, game_id: str, body: AlertInput) -> Wa
     if watch is None:
         raise HTTPException(404, "请先收藏这款游戏并设置目标价")
     command = hashlib.sha256(json.dumps(body.model_dump(), sort_keys=True).encode()).hexdigest()
-    # Lost-response replay returns current state without rearming a delivered rule.
-    if watch.alert_command == command and watch.alert_version == body.expected_version + 1:
-        return watch
-    if watch.alert_version != body.expected_version:
+    replay = watch.alert_command == command and watch.alert_version == body.expected_version + 1
+    if not replay and watch.alert_version != body.expected_version:
         raise HTTPException(409, "提醒设置已变化，请刷新收藏后重试")
-    if body.enabled and (
-        watch.country != "US" or watch.currency != "USD" or watch.target_minor is None
-    ):
-        raise HTTPException(422, "查价提醒仅支持已设置 USD 目标价的美国地区收藏")
+    if body.enabled:
+        if not _valid_target(watch) or body.consent_version != CONSENT_BY_COUNTRY[watch.country]:
+            raise HTTPException(422, "请先设置该地区的目标价，并明确同意对应币种的查价提醒。")
+        if watch.country == "CN" and not steam_cn_prices_enabled:
+            raise HTTPException(409, "中国区人民币报价已停用，暂时无法开启提醒。")
+    # An exact retry can report the latest state, but can never rearm a rule.
+    if replay:
+        return watch
     invalidate_alert(session, watch)
     watch.alert_command = command
     if body.enabled:
-        watch.alert_state, watch.alert_consent = "armed", CONSENT_VERSION
+        watch.alert_state, watch.alert_consent = "armed", body.consent_version
         watch.alert_armed_at = database_now(session)
     return watch
 
 
 def timestamp(value: str) -> float:
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if not isinstance(value, str):
+        raise ValueError("Observation timestamp required")
+    parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError("Timezone required")
     return parsed.timestamp()
 
 
-def qualifying_offer(result: dict, started_at: float, now: float) -> dict | None:
-    """Only server-adapter results enter here; this is deliberately not an API."""
+def _qualifying_snapshot(
+    watch: WatchRecord, game: dict, result: dict, started_at: float, now: float
+) -> NotificationPayload | None:
+    """Bind server observations to the watched market before selecting a price."""
+    provider = PRICE_MARKETS[watch.country][1]
+    if watch.country == "CN":
+        # CN observations have one app or package, with a canonical app link.
+        # Require the full server envelope rather than filling gaps from the watch.
+        try:
+            response = OfferResponse.model_validate(result)
+        except ValidationError:
+            return None
+        if (
+            response.game_id != game["id"]
+            or response.steam_app_id != game["steam_app_id"]
+            or response.alert_evaluation != "not_requested"
+        ):
+            return None
+    offers = result.get("offers")
+    if not isinstance(offers, list):
+        return None
     eligible = []
-    for raw in result.get("offers", [])[:60]:
+    for raw in offers[:60]:
         try:
             if (
                 not isinstance(raw, dict)
-                or raw.get("provider") != "cheapshark"
-                or raw.get("country") != "US"
-                or raw.get("currency") != "USD"
-                or raw.get("activation_status") == "unsupported"
-                or type(raw.get("price_minor")) is not int
-                or not 0 <= raw["price_minor"] <= 1_000_000
+                or raw.get("provider") != provider
+                or raw.get("country") != watch.country
+                or raw.get("currency") != watch.currency
+                or raw.get("activation_status") not in ("unknown", "verified")
             ):
                 continue
             observed = timestamp(raw["fetched_at"])
             if not started_at - 1 <= observed <= now + 5 or now - observed > QUOTE_MAX_AGE:
                 continue
-            if raw.get("source_updated_at") is not None:
-                source_time = timestamp(raw["source_updated_at"])
-                if source_time > now + 5:
-                    continue
-            # Reuse the strict schema for links, money and source fields.
-            NotificationPayload.model_validate(
-                {
-                    "game_id": "validation",
-                    "game_title": "validation",
-                    "target_minor": 0,
-                    "price_minor": raw["price_minor"],
-                    "store": raw["store"],
-                    "offer_url": raw["url"],
-                    "observed_at": raw["fetched_at"],
-                    "source_updated_at": raw.get("source_updated_at"),
-                }
+            source = raw.get("source_updated_at")
+            if source is not None and timestamp(source) > now + 5:
+                continue
+            payload = NotificationPayload(
+                game_id=game["id"],
+                game_title=(game["title_zh"] or game["title"])[:300],
+                target_minor=watch.target_minor,
+                price_minor=raw["price_minor"],
+                provider=provider,
+                country=watch.country,
+                currency=watch.currency,
+                steam_app_id=game["steam_app_id"] if watch.country == "CN" else None,
+                edition_scope=raw.get("edition_scope", "listing"),
+                package_id=raw.get("package_id"),
+                store=raw["store"],
+                offer_url=raw["url"],
+                observed_at=raw["fetched_at"],
+                source_updated_at=source,
             )
-            eligible.append(raw)
+            eligible.append(payload)
         except (ValueError, TypeError, KeyError, OverflowError):
             continue
-    return min(eligible, key=lambda row: (row["price_minor"], row["url"])) if eligible else None
+    return min(eligible, key=lambda row: (row.price_minor, row.offer_url), default=None)
 
 
 def record_observation(session, user_id: str, game: dict, result: dict, started_at: float) -> str:
@@ -167,7 +207,8 @@ def record_observation(session, user_id: str, game: dict, result: dict, started_
     if watch.alert_state != "armed":
         return "already_triggered"
     if (
-        watch.alert_consent != CONSENT_VERSION
+        not _valid_target(watch)
+        or watch.alert_consent != CONSENT_BY_COUNTRY[watch.country]
         or watch.alert_armed_at is None
         or not math.isfinite(started_at)
         or started_at < watch.alert_armed_at
@@ -176,37 +217,25 @@ def record_observation(session, user_id: str, game: dict, result: dict, started_
     ):
         return "stale"
     if (
-        watch.currency != "USD"
-        or watch.country != "US"
-        or result.get("country") != "US"
-        or result.get("currency") != "USD"
+        result.get("country") != watch.country
+        or result.get("currency") != watch.currency
         or result.get("supported") is not True
     ):
         return "unsupported"
     if result.get("status") not in {"ok", "partial"}:
         return "unavailable"
-    offer = qualifying_offer(result, started_at, now)
-    if offer is None:
+    payload = _qualifying_snapshot(watch, game, result, started_at, now)
+    if payload is None:
         return "no_qualifying_offers"
-    if watch.target_minor is None or offer["price_minor"] > watch.target_minor:
+    if payload.price_minor > payload.target_minor:
         return "above_target"
-    payload = NotificationPayload(
-        game_id=game["id"],
-        game_title=(game["title_zh"] or game["title"])[:300],
-        price_minor=offer["price_minor"],
-        target_minor=watch.target_minor,
-        store=offer["store"],
-        offer_url=offer["url"],
-        observed_at=offer["fetched_at"],
-        source_updated_at=offer.get("source_updated_at"),
-    ).model_dump()
     session.add(
         PriceAlertEvent(
             id=str(uuid4()),
             user_id=user_id,
             watch_id=watch.id,
             alert_version=watch.alert_version,
-            payload=payload,
+            payload=payload.model_dump(),
             status="pending",
             created_at=now_iso(),
             expires_at=started_at + EVENT_MAX_AGE,
@@ -237,7 +266,8 @@ class NotificationOutbox:
             and watch.user_id == event.user_id
             and watch.alert_version == event.alert_version
             and watch.alert_state == "pending"
-            and watch.alert_consent == CONSENT_VERSION
+            and _valid_target(watch)
+            and watch.alert_consent == CONSENT_BY_COUNTRY[watch.country]
         ):
             return watch
         return None
@@ -304,10 +334,18 @@ class NotificationOutbox:
                     payload.game_id != watch.game_id
                     or payload.target_minor != watch.target_minor
                     or payload.price_minor > payload.target_minor
-                    or watch.currency != "USD"
-                    or watch.country != "US"
+                    or payload.currency != watch.currency
+                    or payload.country != watch.country
                 ):
                     raise ValueError("Mismatched delivery snapshot")
+                if watch.country == "CN":
+                    game = session.get(GameRecord, watch.game_id)
+                    if (
+                        game is None
+                        or not isinstance(game.payload, dict)
+                        or game.payload.get("steam_app_id") != payload.steam_app_id
+                    ):
+                        raise ValueError("Mismatched Steam AppID")
             except (ValidationError, ValueError, TypeError):
                 event.status = watch.alert_state = "failed"
                 event.failure_code = "invalid_snapshot"

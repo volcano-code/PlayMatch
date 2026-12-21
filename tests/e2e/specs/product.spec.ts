@@ -88,7 +88,7 @@ test('registration, session, target-price persistence, logout and login work thr
   await page.getByTestId('game-card').first().getByRole('button', { name: /^查看 .* 详情与报价$/ }).click();
   const drawer = page.getByRole('dialog', { name: '游戏详情与报价' });
   await expect(drawer.getByText(/CNY\s*26\.88/)).toBeVisible();
-  await expect(drawer).toContainText('人民币目标价仅供记录，暂不支持查价提醒。');
+  await expect(drawer).toContainText('保存后可在“我的收藏”中开启一次性站内提醒');
   await drawer.getByLabel('目标价格').fill('19.99');
   const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/watchlist') && response.request().method() === 'POST');
   await drawer.getByRole('button', { name: '保存目标价' }).click();
@@ -101,7 +101,7 @@ test('registration, session, target-price persistence, logout and login work thr
   await expect(page.getByText(/^已保存中国大陆收藏/)).toBeVisible();
   await page.getByRole('button', { name: /^我的收藏/ }).click();
   await expect(page.getByText(/目标价.*19\.99/)).toBeVisible();
-  await expect(page.getByText('已收藏 · 监控未启用', { exact: true })).toBeVisible();
+  await expect(page.getByText('查价提醒未开启', { exact: true })).toBeVisible();
 
   await page.reload();
   await page.getByRole('button', { name: /^我的收藏/ }).click();

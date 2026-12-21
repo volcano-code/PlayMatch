@@ -64,6 +64,7 @@ from playmatch.runs import (
     run_payload,
 )
 from playmatch.schemas import (
+    CONSENT_BY_COUNTRY,
     PRICE_MARKETS,
     AccountCode,
     AccountMessage,
@@ -365,6 +366,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             }
             for country, (currency, source) in PRICE_MARKETS.items()
         }
+        enabled_countries = [key for key, region in regions.items() if region["enabled"]]
         return {
             "catalog_mode": "mixed"
             if session.scalar(
@@ -406,9 +408,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             "pricing_provider": "cheapshark",
             "pricing_currency": "USD",
             "pricing_regions": regions,
-            "supported_price_countries": [
-                key for key, region in regions.items() if region["enabled"]
-            ],
+            "supported_price_countries": enabled_countries,
             "notification_monitoring": "not_enabled",
             "price_alerts": {
                 "mode": "own_query_observation",
@@ -416,7 +416,8 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                 "consent_version": CONSENT_VERSION,
                 "automatic_price_polling": False,
                 "external_email": False,
-                "supported_price_countries": ["US"],
+                "supported_price_countries": enabled_countries,
+                "consent_versions": {key: CONSENT_BY_COUNTRY[key] for key in enabled_countries},
             },
             "execution_mode": "durable_sql_" + settings.run_execution_mode,
             "run_max_attempts": settings.run_max_attempts,
@@ -911,7 +912,13 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
     ):
         user = require_user(request, session)
         app.state.rate_limiter.check("alert-config:" + user.id, 30)
-        watch = configure_alert(session, user.id, game_id, body)
+        watch = configure_alert(
+            session,
+            user.id,
+            game_id,
+            body,
+            steam_cn_prices_enabled=settings.steam_cn_prices_enabled,
+        )
         session.commit()
         return alert_payload(watch)
 
@@ -930,11 +937,21 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             raise HTTPException(404, "收藏不存在")
         if watch.alert_state != "armed":
             raise HTTPException(409, "请先开启查价提醒；每次开启只生成一条通知")
+        country = watch.country
+        if country == "CN" and not settings.steam_cn_prices_enabled:
+            raise HTTPException(409, "当前未启用中国区查价，仍可关闭提醒")
+        if (
+            country not in PRICE_MARKETS
+            or watch.currency != PRICE_MARKETS[country][0]
+            or watch.alert_consent != CONSENT_BY_COUNTRY[country]
+            or watch.target_minor is None
+        ):
+            raise HTTPException(409, "收藏地区或授权已变化，请重新设置提醒")
         game = dict(game_or_404(session, game_id).payload)
-        version = watch.alert_version
+        watch_id, version = watch.id, watch.alert_version
         started = database_now(session)
         session.rollback()  # Never hold a connection/transaction during provider HTTP.
-        result = await price_response(settings, game_id, game["steam_app_id"], "US")
+        result = await price_response(settings, game_id, game["steam_app_id"], country)
         try:
             with request.app.state.database.sessions() as fresh, fresh.begin():
                 current_user = optional_user(request, fresh)
@@ -947,7 +964,11 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
                         WatchRecord.game_id == game_id,
                     )
                 )
-                if current_watch is None or current_watch.alert_version != version:
+                if (
+                    current_watch is None
+                    or current_watch.id != watch_id
+                    or current_watch.alert_version != version
+                ):
                     result.alert_evaluation = "stale"
                 else:
                     result.alert_evaluation = record_observation(
