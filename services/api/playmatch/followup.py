@@ -127,14 +127,18 @@ def merge_intent(request: dict, current: dict) -> dict:
 def clarification(intent: dict, has_results: bool) -> dict | None:
     if intent.get("turn", 1) >= MAX_TURNS:
         return None
-    if (intent.get("players") or 0) > 1:
+    if (intent.get("players") or 0) > 1 and not has_results:
+        mode = "本地合作" if intent.get("coop_mode") == "local" else "在线合作"
         return {
-            "question": "目录缺少可核验的人数上限。愿意保留其他条件，只取消人数限制吗？",
+            "question": (
+                f"未找到符合全部条件且已核验 {intent['players']} 人{mode}的游戏。"
+                "愿意保留其他条件，只取消人数限制吗？"
+            ),
             "options": [],
         }
     if intent.get("single_player_required") and not has_results:
         return {
-            "question": "单人模式缺少可靠证据。若要修改这项要求，请重新设置条件。",
+            "question": "未找到符合全部条件且已核验单人模式的游戏。若要修改这项要求，请重新设置条件。",
             "options": [],
         }
     if not has_results:

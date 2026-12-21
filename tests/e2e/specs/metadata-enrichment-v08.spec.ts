@@ -5,7 +5,7 @@ test('real disabled metadata worker does not imply a populated Steam recommendat
   const section = page.getByRole('region', { name: '自动资料补全与推荐接入' });
   await expect(section.getByText('自动资料补全未启用', { exact: true })).toBeVisible();
   await expect(section).toContainText('自动补全且有效 0 款');
-  await expect(section).toContainText('有效推荐资料 48 款');
+  await expect(section).toContainText('有效推荐资料 500 款');
   await expect(section).toContainText('不是全库向量检索');
   await expect(section.getByTestId('metadata-quality')).toContainText('尚无已持久化的质量观测');
   await expect(section).toContainText('零计数不表示上游健康');

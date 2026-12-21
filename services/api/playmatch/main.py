@@ -26,8 +26,8 @@ from sqlalchemy.orm import Session
 
 from playmatch import account_codes
 from playmatch.account_mail import send_account_code, valid_mailbox
+from playmatch.catalog_runtime import seed_catalog
 from playmatch.catalog_search import coverage_sql, metadata_page
-from playmatch.catalog_seed import load_catalog
 from playmatch.config import Settings, get_settings
 from playmatch.database import Database
 from playmatch.followup import check_refinement, request_snapshot
@@ -236,23 +236,7 @@ def create_app(settings: Settings | None = None, *, catalog: list[dict] | None =
             session.execute(
                 update(CatalogLock).where(CatalogLock.id == 1).values(revision=CatalogLock.revision)
             )
-            for raw in catalog if catalog is not None else load_catalog():
-                game = Game.model_validate(raw)
-                existing = session.get(GameRecord, game.id)
-                if not existing:
-                    session.add(GameRecord(id=game.id, title=game.title, payload=game.model_dump()))
-                elif (
-                    existing.title != game.title
-                    or existing.payload != game.model_dump()
-                    or existing.metadata_origin != "manual"
-                    or existing.metadata_valid_until is not None
-                    or existing.recommendation_blocked
-                ):
-                    existing.title = game.title
-                    existing.payload = game.model_dump()
-                    existing.metadata_origin = "manual"
-                    existing.metadata_valid_until = None
-                    existing.recommendation_blocked = False
+            seed_catalog(session, catalog)
             session.commit()
         app.state.database = database
         app.state.executor = (

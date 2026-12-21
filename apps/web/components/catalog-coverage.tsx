@@ -11,7 +11,7 @@ export function CatalogCoveragePanel() {
     staleTime: 60_000,
   });
   return (
-    <section className="notice" aria-label="目录覆盖与证据范围">
+    <section className="notice catalog-coverage" aria-label="目录覆盖与证据范围">
       <div>
         <strong>目录覆盖与证据范围</strong>
         {coverage.isPending ? (
@@ -25,16 +25,28 @@ export function CatalogCoveragePanel() {
           </p>
         ) : (
           <>
+            <dl className="coverage-stats">
+              {[
+                ["当前目录", coverage.data.total_games],
+                ["简体中文", coverage.data.chinese_interface_verified],
+                ["单人模式", coverage.data.single_player_verified],
+                ["在线合作", coverage.data.online_coop_verified],
+                ["本地合作", coverage.data.local_coop_verified],
+                ["合作人数有据", coverage.data.party_size_verified],
+              ].map(([label, count]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{count == null ? "待统计" : `${count} 款`}</dd>
+                </div>
+              ))}
+            </dl>
             <p>
-              当前目录 {coverage.data.total_games} 款 · 简体中文界面有据{" "}
-              {coverage.data.chinese_interface_verified} 款 · 在线合作有据{" "}
-              {coverage.data.online_coop_verified} 款 · 本地合作有据{" "}
-              {coverage.data.local_coop_verified} 款
+              游戏可计入多种模式，人数单独核验。简体中文含快照语言表记录，界面、字幕和配音请分项核对。
+              {coverage.data.horror_unknown} 款游戏的恐怖内容仍待核验。
             </p>
             <p>
-              {coverage.data.horror_unknown} 款仍缺恐怖内容判定；未核验不等于不包含。
-              检索别名与简介含开发助手整理内容，不是独立玩家评测。
-              目录不是全量游戏库，资料核对不等于版本或购买资格核验。
+              第三方 Steam 历史快照可能与当前版本有差异。
+              部分别名和简介由开发助手整理，不是独立玩家评测。购买前请核对版本和地区。
             </p>
           </>
         )}

@@ -6,6 +6,8 @@ test('catalog pagination, provider labels and filter reset use explicit server p
   const base = body.items[0];
   const items = Array.from({ length: 25 }, (_, i) => ({
     ...base, id: `synthetic-page-${i}`, title: `Synthetic ${i}`, title_zh: `合成分页样例 ${i}`,
+    // A synthetic provider record cannot inherit a release snapshot or sourced player counts.
+    evidence: [], details: undefined, aliases: [], description: '合成供应商简介',
     metadata_status: 'provider', chinese_support: 'unknown', coop: 'unknown', horror: 'unknown',
   }));
   await page.route('**/api/v1/capabilities', async route => {

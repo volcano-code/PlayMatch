@@ -1463,6 +1463,14 @@
             "type": "integer",
             "title": "Local Coop Verified"
           },
+          "single_player_verified": {
+            "type": "integer",
+            "title": "Single Player Verified"
+          },
+          "party_size_verified": {
+            "type": "integer",
+            "title": "Party Size Verified"
+          },
           "horror_unknown": {
             "type": "integer",
             "title": "Horror Unknown"
@@ -1491,6 +1499,8 @@
           "chinese_interface_verified",
           "online_coop_verified",
           "local_coop_verified",
+          "single_player_verified",
+          "party_size_verified",
           "horror_unknown",
           "with_aliases",
           "automatic_sync",
@@ -1823,6 +1833,16 @@
               }
             ],
             "title": "Estimated Hours"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1844,6 +1864,69 @@
           "metadata_status"
         ],
         "title": "Game"
+      },
+      "GameDetails": {
+        "properties": {
+          "developers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Developers"
+          },
+          "publishers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 32,
+            "title": "Publishers"
+          },
+          "release_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Date"
+          },
+          "play_modes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "single",
+                "online",
+                "local"
+              ]
+            },
+            "type": "array",
+            "title": "Play Modes"
+          },
+          "party_sizes": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "online",
+                "local"
+              ]
+            },
+            "type": "object",
+            "title": "Party Sizes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "GameDetails",
+        "description": "Explicit entry-level facts, with a separate set of known sizes per co-op mode."
       },
       "GameList": {
         "properties": {

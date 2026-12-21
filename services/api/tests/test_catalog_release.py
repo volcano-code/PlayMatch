@@ -30,6 +30,8 @@ def test_release_is_48_unique_games_with_preserved_historical_bytes():
         "chinese_interface_verified": 32,
         "online_coop_verified": 16,
         "local_coop_verified": 1,
+        "single_player_verified": 0,
+        "party_size_verified": 0,
         "horror_unknown": 47,
         "with_aliases": 24,
         "automatic_sync": False,
@@ -124,18 +126,26 @@ def test_update_adds_release_and_keeps_watchlist_across_restart(tmp_path):
             ).status_code
             == 200
         )
+        assert (
+            client.post(
+                "/api/v1/feedback", json={"game_id": old[0]["id"], "kind": "owned"}
+            ).status_code
+            == 201
+        )
         assert client.get("/api/v1/catalog/coverage").json()["total_games"] == 24
     with TestClient(create_app(settings)) as client:
         assert client.post("/api/v1/auth/login", json=credentials).status_code == 200
         assert client.get("/api/v1/watchlist").json()["items"][0]["game"]["id"] == old[0]["id"]
+        assert client.get("/api/v1/feedback").json()["items"][0]["kind"] == "owned"
         coverage = client.get("/api/v1/catalog/coverage")
         assert (
-            coverage.json()["total_games"] == 48 and coverage.headers["cache-control"] == "no-store"
+            coverage.json()["total_games"] == 500
+            and coverage.headers["cache-control"] == "no-store"
         )
         assert client.get("/api/v1/games?q=BG3").json()["items"][0]["steam_app_id"] == 1086940
         first = client.get("/api/v1/games?limit=24").json()
         second = client.get("/api/v1/games?offset=24&limit=24").json()
-        assert first["total"] == second["total"] == 48
+        assert first["total"] == second["total"] == 500
         assert len({g["id"] for g in first["items"] + second["items"]}) == 48
 
 

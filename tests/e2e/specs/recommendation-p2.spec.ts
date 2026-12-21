@@ -8,6 +8,30 @@ async function root(page: Page, query: string) {
   await expect(page.getByText('第 1 轮', { exact: true })).toBeVisible();
 }
 
+test('four-player online recommendations show sourced PC details and keep local counts separate', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByTestId('game-card')).toHaveCount(24);
+  await root(page, '星露谷物语，4 人在线合作，必须中文');
+  const conditions = page.getByRole('region', { name: '本轮推荐条件' });
+  await expect(conditions).toContainText('4 人');
+  await expect(conditions).not.toContainText('未找到符合全部条件');
+  const card = page.getByTestId('game-card').filter({ hasText: '星露谷物语' });
+  await expect(card.getByText('在线合作 2–8 人', { exact: true })).toBeVisible();
+  await expect(card.getByText('本地合作', { exact: true })).toBeVisible();
+  await card.getByRole('button', { name: '查看 星露谷物语 详情与报价' }).click();
+  const drawer = page.getByRole('dialog', { name: '游戏详情与报价' });
+  const facts = drawer.locator('dl');
+  await expect(facts.getByText('单人', { exact: true })).toBeVisible();
+  await expect(facts).toContainText('在线合作 2–8 人');
+  await expect(facts).toContainText('本地合作 · 人数待核验');
+  await expect(facts.getByText('ConcernedApe', { exact: true })).toHaveCount(2);
+  await expect(facts).toContainText('2016-02-26');
+  await expect(facts.getByRole('link', { name: /第三方 Steam 历史快照/ })).toHaveAttribute('href', /^https:\/\/huggingface\.co\//);
+  await expect(drawer).toContainText('总计 2 至 8 人');
+  expect(await drawer.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
 test('anonymous continuation uses the capability header and preserves hard conditions', async ({
   page,
 }) => {
@@ -15,9 +39,10 @@ test('anonymous continuation uses the capability header and preserves hard condi
   await expect(page.getByTestId('game-card')).toHaveCount(24);
   await expect(page.getByLabel('偏好排序')).toHaveCount(0);
   await page.getByLabel('证据重排', { exact: true }).check();
-  await root(page, '两人在线合作，必须中文');
+  await root(page, '72 人在线合作，必须中文');
   const panel = page.getByRole('region', { name: '本轮推荐条件' });
-  await expect(panel).toContainText('2 人');
+  await expect(panel).toContainText('72 人在线合作');
+  await expect(panel).toContainText('只取消人数限制');
   await expect(page.getByTestId('game-card')).toHaveCount(0);
   await panel.getByLabel('不再限定人数').check();
   await expect(panel.getByLabel('补充条件')).not.toHaveValue('');

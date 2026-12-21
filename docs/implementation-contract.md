@@ -458,3 +458,23 @@ No public HTTP contract changes or new database migration are required.
   and nullable package_id. Historical USD messages default to cheapshark,
   listing scope and null identifiers. Purchase eligibility stays unverified.
   No polling, email, automatic enrollment or notification from passive browsing.
+
+## v0.9 P5 runtime catalog and supported party sizes
+
+- Preserve the 48-game load_release() snapshot and benchmark inputs. Default
+  runtime uses a separate pinned 500-game release. An explicit catalog or
+  PLAYMATCH_CATALOG_PATH takes precedence. Do not replace user changes, suppressed
+  records or provider-managed rows with new seed data on upgrade.
+- Game.details is optional for legacy records. When present it provides
+  developers and publishers (string arrays), release_date (ISO date or null),
+  play_modes (subset of single, online, local) and party_sizes (mode to
+  confirmed integer group sizes). Keep coop for legacy clients. Single and
+  cooperative modes require dated source evidence with fields single_player,
+  coop_online or coop_local. Each list of sizes also needs players_online or
+  players_local evidence. Never derive capacity from a co-op or PvP tag.
+- Coverage adds single_player_verified and party_size_verified. A title can
+  contribute to both online and local totals. Align SQL, vector and final
+  filters. Unknown counts do not qualify for a requested party size.
+- Snapshot facts retain a source and observation date. No prices, store copy,
+  review text or user data in the expansion. Keep the upstream data and
+  frozen evaluation data separate from runtime release artifacts.

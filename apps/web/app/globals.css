@@ -817,6 +817,8 @@ a {
   gap: 20px;
 }
 .game-card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   background: #151a27;
   border: 1px solid #282e3e;
@@ -897,8 +899,20 @@ a {
   color: #c3b9df;
   font-size: 12px;
 }
+.art-fallback > span {
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: 15px 15px 10px;
+}
+.card-content .fine-print {
+  margin-top: 3px;
 }
 .card-eyebrow {
   font-size: 8px;
@@ -963,6 +977,20 @@ a {
   background: #b9f4d206;
   border-color: #b9f4d20b;
 }
+.play-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.play-modes > span {
+  overflow-wrap: anywhere;
+}
+.card-content .play-modes {
+  font-size: 11px;
+  margin-top: 9px;
+  color: #b7c6dc;
+}
 .card-caveat {
   font-size: 9px;
   color: #c5b8a2;
@@ -971,8 +999,9 @@ a {
   line-height: 1.7;
 }
 .card-rule {
-  height: 1px;
-  background: #2b3141;
+  flex: 1;
+  min-height: 1px;
+  border-bottom: 1px solid #2b3141;
   margin-top: 14px;
 }
 .card-actions {
@@ -1117,6 +1146,39 @@ a {
 .notice strong {
   font-size: 12px;
   font-weight: 600;
+}
+.notice.catalog-coverage {
+  color: #a2aec4;
+  background: #151a27;
+  border-color: #293349;
+  line-height: 1.7;
+}
+.catalog-coverage > div {
+  width: 100%;
+}
+.catalog-coverage strong {
+  color: #d4dded;
+}
+.coverage-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding-block: 10px;
+  margin: 0 0 9px;
+  border-bottom: 1px solid #2d3649;
+}
+.coverage-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mint);
+}
+@media (max-width: 720px) {
+  .coverage-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
 }
 .notice.error {
   background: #f5a7a708;
@@ -1485,6 +1547,50 @@ a {
   line-height: 1.95;
   margin-top: 16px;
 }
+.detail-facts {
+  margin: 17px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #ffffff04;
+  border: 1px solid #2e3548;
+}
+.detail-facts > div {
+  display: grid;
+  grid-template-columns: 5em 1fr;
+  gap: 8px;
+  font-size: 12px;
+  padding: 3px 0;
+}
+.detail-facts dt {
+  color: #98a4bc;
+}
+.detail-facts dd {
+  margin: 0;
+  color: #d2dcec;
+}
+.detail-facts .play-modes {
+  color: var(--mint);
+}
+.detail-facts,
+.detail-description,
+.drawer-title,
+.compare-column,
+.evidence-list {
+  overflow-wrap: anywhere;
+}
+.snapshot-link {
+  text-wrap: balance;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #bcbee6;
+}
+.snapshot-link svg {
+  flex-shrink: 0;
+}
+.snapshot-link:hover {
+  color: var(--mint);
+}
 .detail-section {
   border-top: 1px solid #30364a;
   margin-top: 26px;
@@ -1704,11 +1810,12 @@ a {
 .evidence-list a:hover {
   color: var(--mint);
 }
-.evidence-list small {
+.evidence-list small,
+.evidence-list p {
   display: block;
-  font-size: 9px;
-  color: #6e7f9a;
-  margin-top: 3px;
+  font-size: 11px;
+  color: #98a4bc;
+  margin-top: 4px;
 }
 .modal-wide {
   width: min(1030px, calc(100vw - 34px));
@@ -1719,12 +1826,27 @@ a {
 }
 .compare-grid {
   display: grid;
-  gap: 18px;
+  column-gap: 18px;
   overflow-x: auto;
   padding-bottom: 6px;
 }
 .compare-column {
   min-width: 0;
+}
+/* Share row heights when names, modes or credits wrap in just one column. */
+@supports (grid-template-rows: subgrid) {
+  .compare-grid {
+    grid-template-rows: auto auto [facts] repeat(10, auto) [store] auto;
+  }
+  .compare-column,
+  .compare-column dl {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / -1;
+  }
+  .compare-column dl {
+    grid-row: facts / store;
+  }
 }
 .compare-column > .game-art {
   border-radius: 8px;
@@ -1737,14 +1859,14 @@ a {
   margin: 18px 0;
 }
 .compare-column dl > div {
-  padding: 12px 0;
+  padding: 8px 0;
   border-top: 1px solid #2e3548;
-  min-height: 77px;
+  min-height: 58px;
 }
 .compare-column dt {
-  font-size: 10px;
-  color: #74839e;
-  margin-bottom: 7px;
+  font-size: 11px;
+  color: #98a4bc;
+  margin-bottom: 4px;
 }
 .compare-column dd {
   margin: 0;
@@ -2462,6 +2584,9 @@ a {
   .game-grid {
     gap: 12px;
   }
+  .card-cover-button .art-fallback > span {
+    display: none;
+  }
   .card-content {
     padding: 11px 10px 9px;
   }
@@ -2493,7 +2618,7 @@ a {
     font-size: 7px;
     padding: 2px 4px;
   }
-  .tag-row > .tag:nth-child(2) {
+  .tag-row > .tag:nth-child(2):not(:last-child) {
     display: none;
   }
   .card-rule {
@@ -2658,7 +2783,7 @@ a {
     font-size: 24px;
   }
   .compare-grid {
-    gap: 13px;
+    column-gap: 13px;
   }
   .modal-wide .modal-inner {
     padding: 20px 17px;

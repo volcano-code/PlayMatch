@@ -136,7 +136,7 @@ jobs:
           PLAYMATCH_ALLOW_DISPOSABLE_DB: 'yes'
         run: |
           psql -h 127.0.0.1 -U playmatch -d playmatch_test -v ON_ERROR_STOP=1 -c 'CREATE DATABASE playmatch_review_test'
-          uv run pytest services/api/tests/test_metadata_review.py services/api/tests/test_metadata_sample_worker.py services/api/tests/test_semantic_candidates.py services/api/tests/test_rerank.py services/api/tests/test_operations.py services/api/tests/test_account_codes.py -q --junitxml=/tmp/metadata-review-postgres.xml
+          uv run pytest services/api/tests/test_play_modes.py services/api/tests/test_catalog_runtime.py services/api/tests/test_metadata_review.py services/api/tests/test_metadata_sample_worker.py services/api/tests/test_semantic_candidates.py services/api/tests/test_rerank.py services/api/tests/test_operations.py services/api/tests/test_account_codes.py -q --junitxml=/tmp/metadata-review-postgres.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
@@ -218,10 +218,10 @@ jobs:
       - name: Check unobserved metadata quality through actual API proxy
         run: |
           curl --fail --silent http://127.0.0.1:3000/api/v1/catalog/enrichment/status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["metadata_provider"] == "steam_rawg"; assert d["quality"]["status"] == "not_observed"; assert d["quality"]["providers"] == []'
-      - name: Check expanded catalog coverage and second real page
+      - name: Check expanded catalog coverage and final page
         run: |
-          curl --fail --silent http://127.0.0.1:3000/api/v1/catalog/coverage | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total_games"] == 48; assert d["chinese_interface_verified"] == 32'
-          curl --fail --silent 'http://127.0.0.1:3000/api/v1/games?offset=24&limit=24' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total"] == 48 and len(d["items"]) == 24'
+          curl --fail --silent http://127.0.0.1:3000/api/v1/catalog/coverage | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total_games"] == 500; assert d["chinese_interface_verified"] == 498; assert d["party_size_verified"] == 15'
+          curl --fail --silent 'http://127.0.0.1:3000/api/v1/games?offset=480&limit=24' | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total"] == 500 and len(d["items"]) == 20'
       - name: Verify independent worker completes a durable task
         run: docker compose exec -T api python scripts/smoke_worker.py
       - name: Verify SQL notification delivery with a labeled synthetic quote

@@ -54,6 +54,10 @@ test('comparison stays limited to three games and shows native CNY observations 
   const comparison = page.getByRole('dialog', { name: '好游戏之间，也可以慢慢选' });
   await expect(comparison).toBeVisible();
   await expect(comparison.locator('article')).toHaveCount(3);
+  for (const label of ['游戏模式', '开发商', '发行商', '发行日期', '资料来源']) {
+    await expect(comparison.getByText(label, { exact: true })).toHaveCount(3);
+  }
+  await expect(comparison.getByRole('link', { name: /第三方 Steam 历史快照/ })).toHaveCount(3);
   await expect(comparison.getByText(/CNY\s*26\.88/)).toHaveCount(3);
   await expect(comparison.getByText('激活地区待核验')).toHaveCount(3);
   await expect(comparison.getByRole('link', { name: 'Steam 商店' })).toHaveCount(3);

@@ -7,7 +7,7 @@ test('real disabled synchronization and empty discovery do not imply live covera
   await expect(section.getByText('已发现 0 款', { exact: true })).toBeVisible();
   await section.getByRole('button', { name: '浏览 Steam 发现目录' }).click();
   await expect(section.getByText('没有匹配的已同步记录。首次同步前，此处为空。')).toBeVisible();
-  await expect(page.getByRole('region', { name: '目录覆盖与证据范围' })).toContainText('48 款');
+  await expect(page.getByRole('region', { name: '目录覆盖与证据范围' })).toContainText('500 款');
 });
 
 test('synthetic directory keyset contract exposes pending metadata, not fictional details', async ({ page }) => {

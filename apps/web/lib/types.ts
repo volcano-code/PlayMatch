@@ -5,7 +5,16 @@ export interface Evidence {
   field: string;
   observed_at: string | null;
 }
+export type PlayMode = "single" | "online" | "local";
+export interface GameDetails {
+  developers: string[];
+  publishers: string[];
+  release_date: string | null;
+  play_modes: PlayMode[];
+  party_sizes: Partial<Record<Exclude<PlayMode, "single">, number[]>>;
+}
 export interface Game {
+  details?: GameDetails | null;
   id: string;
   steam_app_id: number;
   title: string;
@@ -213,6 +222,8 @@ export interface CatalogCoverage {
   source_linked_games: number;
   description_observed: number;
   chinese_interface_verified: number;
+  single_player_verified: number;
+  party_size_verified: number;
   online_coop_verified: number;
   local_coop_verified: number;
   horror_unknown: number;

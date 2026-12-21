@@ -1,5 +1,7 @@
 # PlayMatch
 
+> **v0.9 P5 默认目录扩至 500 款 PC 游戏。** 可按单人、在线合作、本地合作和已核验人数找游戏。查看[数据来源与升级步骤](docs/catalog-p5.md)、[首批 15 款合作人数依据](docs/party-sources-v1.md)和[验收记录](docs/validation-v09-p5.md)。
+
 > **v0.9 P4.4 已支持人民币到价提醒。** 在收藏中单独授权，主动查价达到目标后生成一次站内通知。见[提醒说明](docs/price-alerts-v05.md)和[验收记录](docs/validation-v09-p4-4.md)。
 
 > **v0.9 P4.3 支持中国区人民币查价。** 选择“中国大陆”后，可从游戏详情和对比页查看 Steam 商店标价、查询时间及版本依据。见[地区报价说明](docs/regional-prices-v09.md)和[验收记录](docs/validation-v09-p4-3.md)。
@@ -8,7 +10,7 @@
 
 > **v0.9 P4.1 提供单机 HTTPS 部署和恢复演练。** 见[启动与预检](docs/operations-v09.md)、[监控](docs/monitoring-v09.md)和[备份恢复](docs/backup-v09.md)。默认仍仅在本机使用，尚未部署公网。
 
-> **v0.9 P3 已冻结新题集并完成八组离线测量。** 双人盲评表可离线使用，目前尚无真人评分结论。见[评审流程与复现命令](docs/evaluation-p3.md)。默认仍使用 BM25 和 48 款目录，支持[四轮追问与可选排序](docs/recommendation-p2.md)。
+> **v0.9 P3 已冻结新题集并完成八组离线测量。** 双人盲评表可离线使用，目前尚无真人评分结论。见[评审流程与复现命令](docs/evaluation-p3.md)。评测仍使用冻结的 48 款目录，运行时默认使用 BM25，支持[四轮追问与可选排序](docs/recommendation-p2.md)。
 
 [![CI](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/volcano-code/PlayMatch/actions/workflows/ci.yml)
 
@@ -24,11 +26,11 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 
 | 模块 | 已实现能力 |
 | --- | --- |
-| 游戏发现 | 中文主题搜索、目录筛选、别名搜索、响应式界面 |
+| 游戏发现 | 中文主题搜索、别名与开发商检索、玩法与人数详情、响应式对比 |
 | Agent 工作流 | LangGraph 意图理解、候选检索、约束过滤、报价阶段与推荐解释 |
 | 意图解析 | 无密钥时使用规则解析；配置兼容 Chat Completions 模型后可启用结构化模型解析 |
 | 检索 | 默认 BM25，可选向量融合。大目录支持在载入有限正文前合并 SQL 词项与持久索引候选 |
-| 可信约束 | 区分 verified / unknown；处理平台、中文界面、合作、负向主题、预算和已拥有排除 |
+| 可信约束 | 区分 verified / unknown；处理平台、简体中文语言声明、合作模式与人数、负向主题、预算和已拥有排除 |
 | 持久任务 | SQL 持久队列、幂等提交、独立 worker、租约 fencing、有限重试、取消、SSE 重连 |
 | 用户系统 | Argon2 密码哈希、HttpOnly 会话、CSRF 防护、邮箱验证、重置密码后撤销全部会话 |
 | 个性化 | 收藏、目标价、喜欢/不喜欢/已拥有反馈，可选基于个人主题和类型的排序 |
@@ -42,10 +44,10 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 
 ## 数据和产品边界
 
-- **默认推荐资料目录是 48 款离线整理作品，不是 Steam 全库。** Steam 官方身份同步先建立 AppID/名称目录；只有资料源返回的 AppID 精确匹配、PC/基础游戏和来源检查通过后，才进入推荐资料表。
+- **新库默认装入 500 款游戏。** [固定版本](docs/catalog-p5.md)保留 48 款原始作品，另加入 452 款公开快照记录。可选 Steam 身份同步与资料补全独立运行。目录不保证游戏仍在售或能在所选地区购买。
 - **发现身份不等于可推荐资料。** 未补全、冲突或缺少证据的记录不会被编造成完整游戏条目。自动补全按 AppID 精确匹配，不以标题相似度兜底。
 - **大目录仍可能漏召回。** 默认使用 SQL 词项候选。可选 `indexed_hybrid` 对最多 5,000 款有效资料进行精确向量扫描，按排名融合后截断候选。合成容量测试无法证明真实覆盖率或推荐质量。
-- **中文与玩法标签保持保守。** Steam Store 明确列出的简体中文支持可作为供应商正向证据；缺失仍为 unknown。合作模式只在商店明确列出 Online Co-op / Local Co-op 时赋值；不从缺失字段推断否定结论。
+- **中文与玩法有不同的证据要求。** 语言表列出简体中文时记录支持，字幕和配音需要另查。商店功能可确认模式，具体人数要查[对应模式的来源](docs/party-sources-v1.md)。未确认的数字不会用于满足人数要求。
 - **按地区查询原币标价。** 中国区使用 Steam 商店原生 CNY，美区使用 CheapShark USD。无可靠报价时保留未知。购买包匹配不能证明账号可激活或已找到最低可购价。
 - **价格提醒不是持续监控。** 用户需要明确开启一次性规则并主动点击“查价并检查提醒”；目前没有后台持续轮询或价格邮件投递。
 - **真实上游需要部署后验收。** Steam Store AppDetails 是未文档化的 best-effort 商店接口，不是官方 Web API；RAWG 需要自行申请 API Key，且必须遵循其当前计划、署名和使用条款。HTTP fixture、合成数据和容量测试不代表已经抓取真实全库或证明上游持续可用。
@@ -260,6 +262,7 @@ flowchart TD
 - [数据来源说明](docs/data-sources.md)
 - [v0.4 持久任务边界](docs/durable-runs-v04.md)
 - [v0.5 价格提醒边界](docs/price-alerts-v05.md)
+- [v0.9 P5 运行目录、来源与扩库步骤](docs/catalog-p5.md)
 - [v0.6 目录与评测说明](docs/catalog-evaluation-v06.md)
 - [v0.7 Steam 身份同步](docs/steam-directory-v07.md)
 - [v0.8 IGDB 自动补全（历史适配器）](docs/metadata-enrichment-v08.md)

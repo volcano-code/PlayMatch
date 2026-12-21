@@ -3,11 +3,13 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bookmark, CircleAlert, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
 import type { Country, Game, Recommendation } from "@/lib/types";
-import { moneyToMinor, readableTime, safeExternalUrl } from "@/lib/api";
+import { moneyToMinor, safeExternalUrl } from "@/lib/api";
 import { offersQuery, offerUrl } from "@/lib/regional-offers";
 import { OfferQuote } from "./offer-quote";
 import { Modal } from "./modal";
 import { GameArtwork } from "./game-card";
+import { GameFacts } from "./game-facts";
+import { gameSources } from "@/lib/game-details";
 
 export function OfferDrawer({
   game,
@@ -53,9 +55,12 @@ export function OfferDrawer({
           <div className="drawer-title">
             <span className="eyebrow">{game.genres.join(" / ")}</span>
             <h2>{game.title_zh || game.title}</h2>
-            <p className="muted">{game.title}</p>
+            {game.title_zh && game.title !== game.title_zh && <p className="muted">{game.title}</p>}
           </div>
           <p className="detail-description">{game.description}</p>
+          <dl className="detail-facts">
+            <GameFacts game={game} />
+          </dl>
           {recommendation && (
             <section className="detail-section">
               <h3>为什么推荐给你</h3>
@@ -191,27 +196,32 @@ export function OfferDrawer({
           <section className="detail-section">
             <h3>资料与来源</h3>
             <p className="fine-print">
-              {game.metadata_status === "curated"
-                ? "人工整理的起始目录；具体属性以所列来源及核验状态为准。"
-                : "来自已接入的游戏资料来源。"}
+              只列出有来源支持的合作人数。游戏更新后，模式与人数可能变化，请以当前版本为准。
             </p>
             <ul className="evidence-list">
-              {game.evidence.map((entry, i) => (
-                <li key={i}>
-                  {safeExternalUrl(entry.url) ? (
-                    <a href={safeExternalUrl(entry.url)} target="_blank" rel="noreferrer noopener">
-                      {entry.label}
-                      <ExternalLink size={13} />
-                    </a>
-                  ) : (
-                    <span>{entry.label}</span>
-                  )}
-                  <small>
-                    {entry.field} ·{" "}
-                    {entry.observed_at ? readableTime(entry.observed_at) : "未提供观测时间"}
-                  </small>
-                </li>
-              ))}
+              {gameSources(game.evidence).map((source, i) => {
+                const url = safeExternalUrl(source.url);
+                return (
+                  <li key={i}>
+                    {url ? (
+                      <a href={url} target="_blank" rel="noreferrer noopener">
+                        {new URL(url).hostname}
+                        <ExternalLink size={13} />
+                      </a>
+                    ) : (
+                      <span>来源链接待核验</span>
+                    )}
+                    <small>
+                      {source.observed_at
+                        ? `记录于 ${source.observed_at.slice(0, 10)}`
+                        : "未提供观测时间"}
+                    </small>
+                    {source.labels.map((label) => (
+                      <p key={label}>{label}</p>
+                    ))}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </>

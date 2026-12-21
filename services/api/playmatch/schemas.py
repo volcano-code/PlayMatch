@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -12,6 +12,41 @@ class Evidence(BaseModel):
     url: str
     field: str
     observed_at: str | None = None
+
+
+class GameDetails(BaseModel):
+    """Explicit entry-level facts, with a separate set of known sizes per co-op mode."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    developers: list[str] = Field(default_factory=list, max_length=32)
+    publishers: list[str] = Field(default_factory=list, max_length=32)
+    release_date: str | None = None
+    play_modes: list[Literal["single", "online", "local"]] = Field(default_factory=list)
+    party_sizes: dict[Literal["online", "local"], list[int]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def check_details(self) -> Self:
+        if (
+            self.release_date is not None
+            and date.fromisoformat(self.release_date).isoformat() != self.release_date
+        ):
+            raise ValueError("Release date must use YYYY-MM-DD")
+        if any(
+            not s.strip() or not s.isprintable() or len(s) > 300
+            for s in [*self.developers, *self.publishers]
+        ):
+            raise ValueError("Invalid developer or publisher")
+        if len(set(self.play_modes)) != len(self.play_modes):
+            raise ValueError("Repeated play mode")
+        for mode, sizes in self.party_sizes.items():
+            if (
+                mode not in self.play_modes
+                or not sizes
+                or sizes != sorted(set(sizes))
+                or not 2 <= sizes[0] <= sizes[-1] <= 64
+            ):
+                raise ValueError("Invalid supported party sizes")
+        return self
 
 
 class Game(BaseModel):
@@ -32,6 +67,33 @@ class Game(BaseModel):
     evidence: list[Evidence]
     metadata_status: Literal["curated", "provider"]
     estimated_hours: float | None = None
+    # Preserve the exact payload of existing signed-off review bundles and frozen evals.
+    details: GameDetails | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def mode_evidence(self) -> Self:
+        fields = {item.field for item in self.evidence}
+        structured = fields & {"coop_online", "coop_local", "players_online", "players_local"}
+        if self.details is None:
+            if structured:
+                raise ValueError("Mode evidence requires details")
+            return self
+        modes = self.details.play_modes
+        if self.coop == "none" and {"online", "local"}.intersection(modes):
+            raise ValueError("Conflicting play modes")
+        if self.coop in {"local", "online"} and self.coop not in modes:
+            raise ValueError("Legacy cooperative mode missing from details")
+        required = {"single_player" if mode == "single" else "coop_" + mode for mode in modes}
+        required.update("players_" + mode for mode in self.details.party_sizes)
+        if (structured | (fields & {"single_player"})) - required:
+            raise ValueError("Mode evidence without matching details")
+        for item in self.evidence:
+            if item.field in required and item.url.startswith("https://") and item.observed_at:
+                if datetime.fromisoformat(item.observed_at).tzinfo is not None:
+                    required.remove(item.field)
+        if required:
+            raise ValueError("Missing dated play-mode evidence")
+        return self
 
     @field_validator("aliases")
     @classmethod
@@ -48,6 +110,8 @@ class CatalogCoverage(BaseModel):
     chinese_interface_verified: int
     online_coop_verified: int
     local_coop_verified: int
+    single_player_verified: int
+    party_size_verified: int
     horror_unknown: int
     with_aliases: int
     automatic_sync: bool
