@@ -813,7 +813,7 @@ export function PlayMatchApp() {
                   <p>
                     {run
                       ? `根据你的主题与条件整理 · ${run.mode === "llm" ? "模型辅助" : "规则推荐"}`
-                      : "从起始目录探索，再用你的偏好缩小选择。"}
+                      : "浏览 PC 游戏，按主题和游玩人数缩小选择。"}
                   </p>
                 </div>
                 {run && !busy ? (

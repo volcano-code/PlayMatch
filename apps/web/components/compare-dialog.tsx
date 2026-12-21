@@ -7,6 +7,7 @@ import { offersQuery, offerUrl } from "@/lib/regional-offers";
 import { OfferQuote } from "./offer-quote";
 import { Modal } from "./modal";
 import { GameArtwork } from "./game-card";
+import { GameFacts } from "./game-facts";
 
 export function CompareDialog({
   open,
@@ -22,13 +23,6 @@ export function CompareDialog({
   const offers = useQueries({
     queries: games.map((game) => ({ ...offersQuery(game, country), enabled: open })),
   });
-  const chinese = { verified: "中文已核验", unsupported: "不支持中文", unknown: "中文待核验" };
-  const coop = {
-    online: "在线合作",
-    local: "本地合作",
-    none: "无合作模式",
-    unknown: "合作模式待核验",
-  };
   return (
     <Modal open={open} onClose={onClose} title="好游戏之间，也可以慢慢选" wide>
       <p className="muted compare-intro">
@@ -47,21 +41,18 @@ export function CompareDialog({
           return (
             <article className="compare-column" key={game.id}>
               <GameArtwork game={game} />
-              <h3>{game.title_zh || game.title}</h3>
-              <p className="english-title">{game.title}</p>
+              <header>
+                <h3>{game.title_zh || game.title}</h3>
+                {game.title_zh && game.title !== game.title_zh && (
+                  <p className="english-title">{game.title}</p>
+                )}
+              </header>
               <dl>
                 <div>
                   <dt>主题与体验</dt>
                   <dd>{game.themes.join(" · ") || "暂无资料"}</dd>
                 </div>
-                <div>
-                  <dt>中文支持</dt>
-                  <dd>{chinese[game.chinese_support]}</dd>
-                </div>
-                <div>
-                  <dt>合作模式</dt>
-                  <dd>{coop[game.coop]}</dd>
-                </div>
+                <GameFacts game={game} />
                 <div>
                   <dt>恐怖元素</dt>
                   <dd>

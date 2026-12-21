@@ -3,7 +3,8 @@ import { Bookmark, Check, ChevronRight, Columns3, Gamepad2, ThumbsUp } from "luc
 import { useState } from "react";
 import type { Game, Recommendation, FeedbackKind } from "@/lib/types";
 import { safeExternalUrl } from "@/lib/api";
-import { metadataLabel } from "@/lib/retrieval-labels";
+import { chineseLabel, playModeLabels } from "@/lib/game-details";
+import { GameSource } from "./game-facts";
 
 export function GameArtwork({ game, className = "" }: { game: Game; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -68,7 +69,9 @@ export function GameCard({
       </button>
       <div className="card-content">
         <div className="card-eyebrow">{game.genres.slice(0, 2).join(" · ") || "探索游戏"}</div>
-        <p className="fine-print">{metadataLabel(game.metadata_status)}</p>
+        <p className="fine-print">
+          <GameSource game={game} compact />
+        </p>
         <button className="card-title-button" onClick={() => onOpen(game)}>
           <h3>{title}</h3>
         </button>
@@ -81,12 +84,13 @@ export function GameCard({
             </span>
           ))}
           <span className={`tag ${game.chinese_support === "verified" ? "tag-quiet-mint" : ""}`}>
-            {game.chinese_support === "verified"
-              ? "中文已核验"
-              : game.chinese_support === "unsupported"
-                ? "不支持中文"
-                : "中文待核验"}
+            {chineseLabel[game.chinese_support]}
           </span>
+        </div>
+        <div className="play-modes">
+          {playModeLabels(game).map((label) => (
+            <span key={label}>{label}</span>
+          ))}
         </div>
         {recommendation && recommendation.tradeoffs.length > 0 && (
           <p className="card-caveat">需留意 · {recommendation.tradeoffs[0]}</p>

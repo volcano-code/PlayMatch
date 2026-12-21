@@ -2,7 +2,8 @@
 
 from collections import Counter
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, cast, false, func, or_, select
+from sqlalchemy.dialects.postgresql import JSONB
 
 from playmatch import semantic_index
 from playmatch.models import GameRecord, GameSearchTerm, SearchRevision
@@ -53,14 +54,16 @@ def _search_plan(session, intent, query, feedback, predicates):
     if excluded:
         predicates.append(GameRecord.id.not_in(excluded))
     if intent.get("single_player_required"):
-        predicates.append(_single_player_evidence(session))
+        predicates.append(_mode_predicate(session, "single"))
+    players = intent.get("players") or 0
+    if intent.get("coop_required") or players > 1:
+        predicates.append(_mode_predicate(session, intent.get("coop_mode", "online"), players))
     platform = intent.get("platform", "PC")
     predicates.append(
         GameRecord.payload["platforms"].as_string().contains('"' + platform + '"', autoescape=True)
     )
     for key, value in (
         ("chinese_support", "verified" if intent.get("chinese_required") else None),
-        ("coop", intent.get("coop_mode", "online") if intent.get("coop_required") else None),
         ("horror", "no" if intent.get("exclude_horror") else None),
     ):
         if value:
@@ -82,6 +85,7 @@ def _search_plan(session, intent, query, feedback, predicates):
             for k in (
                 "chinese_required",
                 "coop_required",
+                "players",
                 "exclude_horror",
                 "excluded_themes",
                 "single_player_required",
@@ -89,10 +93,11 @@ def _search_plan(session, intent, query, feedback, predicates):
         )
         or platform != "PC"
     )
-    return query_terms, filter_only
+    mode_only = intent.get("themes") == ["合作"] and intent.get("coop_required")
+    return query_terms, filter_only, mode_only
 
 
-def _lexical_ids(session, predicates, query_terms, filter_only, limit):
+def _lexical_ids(session, predicates, query_terms, filter_only, mode_only, limit):
     if filter_only:
         ids = list(
             session.scalars(
@@ -100,13 +105,30 @@ def _lexical_ids(session, predicates, query_terms, filter_only, limit):
             )
         )
     elif query_terms:
+        if mode_only:
+            # A structured fact also qualifies without a posting. Legacy payloads
+            # keep lexical retrieval so unrelated rows cannot change BM25 scores.
+            predicates = [
+                *predicates,
+                or_(
+                    GameSearchTerm.game_id.is_not(None),
+                    GameRecord.payload["details"].as_string().is_not(None),
+                ),
+            ]
         ids = list(
             session.scalars(
-                select(GameSearchTerm.game_id)
-                .join(GameRecord, GameRecord.id == GameSearchTerm.game_id)
-                .where(GameSearchTerm.term.in_(query_terms), *predicates)
-                .group_by(GameSearchTerm.game_id)
-                .order_by(func.sum(GameSearchTerm.weight).desc(), GameSearchTerm.game_id)
+                select(GameRecord.id)
+                .join(
+                    GameSearchTerm,
+                    and_(
+                        GameRecord.id == GameSearchTerm.game_id,
+                        GameSearchTerm.term.in_(query_terms),
+                    ),
+                    isouter=bool(mode_only),
+                )
+                .where(*predicates)
+                .group_by(GameRecord.id)
+                .order_by(func.coalesce(func.sum(GameSearchTerm.weight), 0).desc(), GameRecord.id)
                 .limit(limit + 1)
             )
         )
@@ -133,7 +155,7 @@ def shortlist(session, intent, query, feedback, limit, expected_revision=None):
             "candidate_count": len(rows),
             "candidate_truncated": False,
         }
-    query_terms, filter_only = _search_plan(session, intent, query, feedback, predicates)
+    query_terms, filter_only, mode_only = _search_plan(session, intent, query, feedback, predicates)
     metadata = {
         "candidate_source": "sql_postings",
         "eligible_corpus_size": count,
@@ -141,9 +163,7 @@ def shortlist(session, intent, query, feedback, limit, expected_revision=None):
         "query_terms_used": len(query_terms),
         "index_version": VERSION,
     }
-    if intent.get("players") and intent["players"] > 1:
-        return [], {**metadata, "candidate_count": 0, "candidate_truncated": False}
-    ids = _lexical_ids(session, predicates, query_terms, filter_only, limit)
+    ids = _lexical_ids(session, predicates, query_terms, filter_only, mode_only, limit)
     chosen = ids[:limit]
     rows = (
         {
@@ -164,7 +184,7 @@ def shortlist(session, intent, query, feedback, limit, expected_revision=None):
     }
 
 
-def _single_player_evidence(session):
+def _has_evidence(session, key, *, require_source=True):
     evidence = (
         func.json_array_elements(GameRecord.payload["evidence"]).table_valued("value")
         if session.get_bind().dialect.name == "postgresql"
@@ -173,16 +193,53 @@ def _single_player_evidence(session):
     if session.get_bind().dialect.name == "postgresql":
         field = evidence.c.value.op("->>")("field")
         observed = evidence.c.value.op("->>")("observed_at")
+        source = evidence.c.value.op("->>")("url")
     else:
         field = func.json_extract(evidence.c.value, "$.field")
         observed = func.json_extract(evidence.c.value, "$.observed_at")
-    return (
+        source = func.json_extract(evidence.c.value, "$.url")
+    conditions = [field == key, func.trim(observed) != ""]
+    if require_source:
+        conditions.append(func.substr(source, 1, 8) == "https://")
+    return select(1).select_from(evidence).where(*conditions).correlate(GameRecord).exists()
+
+
+def _sqlite_contains(path, value, kind):
+    items = func.json_each(GameRecord.payload, path).table_valued("value", "type")
+    return and_(
+        func.json_type(GameRecord.payload, path) == "array",
         select(1)
-        .select_from(evidence)
-        .where(field == "single_player", observed.is_not(None), observed != "")
+        .select_from(items)
+        .where(items.c.type == kind, items.c.value == value)
         .correlate(GameRecord)
-        .exists()
+        .exists(),
     )
+
+
+def _mode_predicate(session, mode, players=0):
+    """Apply the same evidence gates as filter_candidates before either top-k cut."""
+    if mode not in ("single", "online", "local") or players > 64:
+        return false()
+    field = "single_player" if mode == "single" else f"coop_{mode}"
+    checks = [_has_evidence(session, field)]
+    if session.get_bind().dialect.name == "postgresql":
+        details = {"play_modes": [mode]}
+        if players > 1:
+            details["party_sizes"] = {mode: [players]}
+        checks.append(cast(GameRecord.payload, JSONB).contains({"details": details}))
+    else:
+        checks.append(_sqlite_contains("$.details.play_modes", mode, "text"))
+        if players > 1:
+            checks.append(_sqlite_contains(f"$.details.party_sizes.{mode}", players, "integer"))
+    if players > 1:
+        # Never treat a maximum or evidence for the other mode as an exact size.
+        return and_(*checks, _has_evidence(session, f"players_{mode}"))
+    legacy = (
+        _has_evidence(session, field, require_source=False)
+        if mode == "single"
+        else GameRecord.payload["coop"].as_string() == mode
+    )
+    return or_(and_(GameRecord.payload["details"].as_string().is_(None), legacy), and_(*checks))
 
 
 def _eligible_ids(session):
@@ -241,18 +298,15 @@ def indexed_shortlist(
         eligible = _eligible_ids(session)
         documents = semantic_index.validated_manifest(session, index, settings, revision, eligible)
         predicates = eligibility(database_now(session))
-        query_terms, filter_only = _search_plan(session, intent, query, feedback, predicates)
-        if intent.get("players") and intent["players"] > 1:
-            allowed, lexical = set(), []
-        else:
-            allowed = set(
-                session.scalars(
-                    select(GameRecord.id)
-                    .where(*predicates)
-                    .limit(semantic_index.MAX_INDEX_GAMES + 1)
-                )
+        query_terms, filter_only, mode_only = _search_plan(
+            session, intent, query, feedback, predicates
+        )
+        allowed = set(
+            session.scalars(
+                select(GameRecord.id).where(*predicates).limit(semantic_index.MAX_INDEX_GAMES + 1)
             )
-            lexical = _lexical_ids(session, predicates, query_terms, filter_only, limit)
+        )
+        lexical = _lexical_ids(session, predicates, query_terms, filter_only, mode_only, limit)
         if not set(lexical) <= allowed <= eligible:
             raise CatalogChanged("Catalog changed during selection")
 

@@ -374,8 +374,27 @@ def render_steam_facts(facts: dict, observed_at: str, *, review: bool = False) -
                 "content_hash": digest({"id": rawg_id, "genres": rawg_genres, "tags": rawg_tags}),
             }
         )
+    # Preserve the serialized output of existing versioned review bundles.
+    details = None
+    if not review:
+        modes = []
+        for mode, flags, label in (
+            ("single", {"single-player"}, "单人"),
+            ("online", {"online co-op"}, "在线合作"),
+            ("local", {"local co-op", "shared/split screen co-op"}, "本地合作"),
+        ):
+            if category_set.intersection(flags):
+                modes.append(mode)
+                field = "single_player" if mode == "single" else "coop_" + mode
+                evidence.append(
+                    _evidence(field, f"Steam Store 功能列有{label}", store_url, observed_at)
+                )
+        if modes:
+            details = {"play_modes": modes}
+
     payload = Game.model_validate(
         {
+            "details": details,
             "id": f"steam-{appid}",
             "steam_app_id": appid,
             "title": title.strip(),

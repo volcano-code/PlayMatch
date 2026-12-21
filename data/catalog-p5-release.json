@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "total_games": 500,
+  "files": {
+    "catalog-p5.json": {
+      "count": 500,
+      "sha256": "beed7e122d9980ef72eff04cbbe42d0426e96c3c70d938fe46666b903327c6b8"
+    },
+    "party-sizes-v1.json": {
+      "count": 19,
+      "sha256": "029eb7bfb26a5e23fabe2f57bc46b027b7bf210499abe298a3c71138ae312ff4"
+    },
+    "aliases-p5.json": {
+      "count": 360,
+      "sha256": "5e9fae5da9cb0ed83c071f294bbdba51daf046d19b1418ed8331e7f89a5b2eba"
+    }
+  }
+}

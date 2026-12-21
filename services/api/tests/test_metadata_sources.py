@@ -71,6 +71,28 @@ def test_steam_normalizer_keeps_unknowns_and_positive_evidence_only():
     assert value["sources"][0]["provider_id"] == "steam-store:570"
 
 
+def test_steam_normalizer_tracks_multiple_modes_without_inventing_player_counts():
+    raw = steam_payload()
+    raw["categories"] += [
+        {"description": "Single-player"},
+        {"description": "Shared/Split Screen Co-op"},
+    ]
+    stamp = "2026-11-18T00:00:00+00:00"
+    value, error = normalize_steam_app(raw, 570, stamp)
+    assert error is None
+    game = value["payload"]
+    assert game["details"]["play_modes"] == ["single", "online", "local"]
+    assert game["details"]["party_sizes"] == {}
+    assert {"single_player", "coop_online", "coop_local"} <= {
+        item["field"] for item in game["evidence"] if item["observed_at"] == stamp
+    }
+    historical, _ = normalize_steam_app(raw, 570, stamp, review_facts=lambda data, _: None)
+    assert "details" not in historical["payload"]
+    raw["categories"] = [{"description": "Multi-player"}, {"description": "Online PvP"}]
+    pvp, _ = normalize_steam_app(raw, 570, stamp)
+    assert pvp["payload"]["coop"] == "unknown" and "details" not in pvp["payload"]
+
+
 def test_untranslated_category_keys_never_enter_review_facts_or_themes():
     raw = steam_payload()
     raw["categories"].append({"description": " #category_playable_at_your_own_pace "})

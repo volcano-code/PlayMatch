@@ -107,6 +107,29 @@ def _regional_budget(request: dict, query: str) -> tuple[int | None, str | None]
     return budget, None
 
 
+_DIGITS = "零一二三四五六七八九"
+_PLAYER_COUNT = re.compile(
+    r"(?<![\d.])(\d+)\s*(?:个?人(?!民币|称)|[- ]?players?\b)"
+    r"|(?<![一二三四五六七八九十百千万])([双两]|[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])\s*个?人(?!民币|称)"
+)
+
+
+def _player_count(query: str) -> int | None:
+    """Keep out-of-catalog counts intact so 72 players never matches 2 players."""
+    match = _PLAYER_COUNT.search(query)
+    if not match:
+        return None
+    arabic, chinese = match.groups()
+    if arabic:
+        return int(arabic)
+    if chinese in {"双", "两"}:
+        return 2
+    tens, sep, ones = chinese.partition("十")
+    if not sep:
+        return _DIGITS.index(chinese)
+    return 10 * _DIGITS.index(tens or "一") + _DIGITS.index(ones or "零")
+
+
 def rule_intent(request: dict) -> dict:
     query = request["query"].casefold()
     chinese_optional = bool(
@@ -131,21 +154,13 @@ def rule_intent(request: dict) -> dict:
                 excluded_themes.append(theme)
                 break
     themes = [theme for theme in themes if theme not in excluded_themes]
-    players = None
-    match = re.search(r"([2-9]|[1-6][0-9])\s*(?:人(?!民币)|players?)", query)
-    if match:
-        players = int(match.group(1))
-    for word, count in {
-        "双人": 2,
-        "两人": 2,
-        "三人": 3,
-        "四人": 4,
-        "五人": 5,
-        "六人": 6,
-        "八人": 8,
-    }.items():
-        if word in query:
-            players = count
+    count = _player_count(query)
+    players = count if count and count > 1 else None
+    local = bool(re.search(r"本地|同屏|分屏|\blocal\b|couch|split[\s-]?screen", query))
+    single = count == 1 or bool(re.search(r"单人|独自|单机|single.?player|solo", query))
+    coop = bool(
+        players or "合作" in themes or re.search(r"同屏|分屏|couch|split[\s-]?screen", query)
+    )
     platform = "PC"
     for word, target in {
         "switch": "Switch",
@@ -176,11 +191,9 @@ def rule_intent(request: dict) -> dict:
         "search_terms": themes or [query[:120]],
         "chinese_required": bool(re.search(r"中文|chinese", query)) and not chinese_optional,
         "chinese_optional": chinese_optional,
-        "coop_required": "合作" in themes and not bool(re.search(r"不要联机|不联机|单人", query)),
-        "coop_mode": "local"
-        if re.search(r"本地合作|本地双人|同屏|local\s+co.?op|couch", query)
-        else "online",
-        "single_player_required": bool(re.search(r"单人|独自|单机|single.?player|solo", query)),
+        "coop_required": coop and "合作" not in excluded_themes and not single,
+        "coop_mode": "local" if local else "online",
+        "single_player_required": single,
         "exclude_horror": excluded,
         "platform": platform,
         "players": players,
@@ -231,6 +244,9 @@ def infer_with_llm(query: str, baseline: dict, settings: Settings) -> dict:
     if baseline["platform"] != "PC":
         parsed["platform"] = baseline["platform"]
     parsed["players"] = baseline["players"] or parsed["players"]
+    if parsed["players"] == 1:
+        parsed["single_player_required"] = True
+        parsed["players"] = None
     parsed["themes"] = list(dict.fromkeys(baseline["themes"] + parsed["themes"]))[:8]
     parsed["excluded_themes"] = list(
         dict.fromkeys(baseline["excluded_themes"] + parsed["excluded_themes"])
@@ -318,6 +334,37 @@ def retrieve(catalog: list[dict], intent: dict, query: str, feedback: list[dict]
     return sorted(ranked, key=lambda row: (-row["score"], row["game"]["id"]))
 
 
+def _has_evidence(game, field):
+    return any(
+        item["field"] == field
+        and (item.get("observed_at") or "").strip()
+        and (item.get("url") or "").startswith("https://")
+        for item in game["evidence"]
+    )
+
+
+def _supports_mode(game, mode):
+    details = game.get("details")
+    if details is None:
+        if mode == "single":
+            return any(
+                item["field"] == "single_player" and (item.get("observed_at") or "").strip()
+                for item in game["evidence"]
+            )
+        return mode in {"online", "local"} and game["coop"] == mode
+    field = "single_player" if mode == "single" else f"coop_{mode}"
+    return mode in details.get("play_modes", []) and _has_evidence(game, field)
+
+
+def _supports_size(game, mode, players):
+    sizes = (game.get("details") or {}).get("party_sizes", {}).get(mode, [])
+    return (
+        2 <= players <= 64
+        and any(type(size) is int and size == players for size in sizes)
+        and _has_evidence(game, f"players_{mode}")
+    )
+
+
 def filter_candidates(
     candidates: list[dict], intent: dict, feedback: list[dict], *, limit: int = 5
 ) -> tuple[list[dict], list[str]]:
@@ -327,6 +374,9 @@ def filter_candidates(
         if row["kind"] == "exclude" or (row["kind"] == "owned" and intent["exclude_owned"])
     }
     accepted, failures = [], Counter()
+    mode = intent.get("coop_mode", "online")
+    mode_label = "本地合作" if mode == "local" else "在线合作"
+    players = intent.get("players") or 0
     for row in candidates:
         game = row["game"]
         if game["id"] in excluded:
@@ -337,25 +387,25 @@ def filter_candidates(
             failures["命中用户明确排除的主题"] += 1
         elif intent["chinese_required"] and game["chinese_support"] != "verified":
             failures["中文支持尚未核验或不支持"] += 1
-        elif intent["coop_required"] and game["coop"] != intent["coop_mode"]:
-            failures[
-                "本地合作支持尚未核验或不支持"
-                if intent["coop_mode"] == "local"
-                else "在线合作支持尚未核验或不支持"
-            ] += 1
-        elif intent.get("single_player_required") and not any(
-            evidence["field"] == "single_player" and evidence.get("observed_at")
-            for evidence in game["evidence"]
-        ):
-            failures["当前目录缺少可核验的单人模式字段"] += 1
+        elif (intent["coop_required"] or players > 1) and not _supports_mode(game, mode):
+            failures[f"{mode_label}支持尚未核验或不支持"] += 1
+        elif intent.get("single_player_required") and not _supports_mode(game, "single"):
+            failures["缺少可核验的单人模式依据"] += 1
         elif intent["exclude_horror"] and game["horror"] != "no":
             failures["无法核验是否符合不含恐怖内容"] += 1
-        elif intent["players"] and intent["players"] > 1:
-            failures["当前目录没有可核验的合作人数上限"] += 1
+        elif players > 1 and not _supports_size(game, mode, players):
+            failures[f"未核验{mode_label}人数是否支持 {players} 人"] += 1
         else:
             accepted.append(row)
     warnings = [f"严格筛选已排除 {count} 款：{reason}。" for reason, count in failures.items()]
-    if not accepted:
+    if not candidates and intent["exclude_horror"]:
+        # SQL may have applied this condition before fetching any payloads.
+        warnings.append("本次没有可供核对的候选，无法核验是否符合不含恐怖内容的要求。")
+    if not accepted and players > 1:
+        warnings.append(
+            f"本次未找到符合全部条件且已核验 {players} 人{mode_label}的游戏。系统保留了人数限制。"
+        )
+    elif not accepted:
         warnings.append(
             "当前目录中没有证据足够且符合全部硬条件的游戏。请主动修改条件或扩大目录；系统没有自动放宽条件。"
         )
@@ -457,13 +507,22 @@ def build_graph(
             resolver = aligned_scores
         elif scope.get("candidate_source") == "sql_postings":
             resolver = None
+        ranking_intent = state["intent"]
+        # With structured evidence, co-op alone is a constraint. Requiring a second
+        # hit on the word 合作 in the synopsis would hide verified games.
+        if (
+            ranking_intent["themes"] == ["合作"]
+            and ranking_intent["coop_required"]
+            and any(game.get("details") for game in catalog)
+        ):
+            ranking_intent = {**ranking_intent, "themes": []}
         if settings.retrieval_mode == "keyword_baseline":
-            candidates = retrieve(catalog, state["intent"], query, feedback)
+            candidates = retrieve(catalog, ranking_intent, query, feedback)
             metadata, warnings = {"retrieval": "keyword_baseline"}, []
         else:
             candidates, metadata, warnings = search_catalog(
                 catalog,
-                state["intent"],
+                ranking_intent,
                 query,
                 feedback,
                 settings,
@@ -586,12 +645,20 @@ def build_graph(
             reasons.append(
                 f"检索方式：{state['intent'].get('retrieval', 'keyword_baseline')}；排序分数不是匹配概率。"
             )
+            intent = state["intent"]
+            if (intent.get("players") or 0) > 1:
+                mode = "本地合作" if intent["coop_mode"] == "local" else "在线合作"
+                reasons.append(f"来源记录支持 {intent['players']} 人{mode}。")
+            if intent.get("single_player_required"):
+                reasons.append("来源记录支持单人模式。")
             reasons.extend(row.get("ranking_reasons", []))
             reasons.append(game["description"])
             tradeoffs = ["简介与主题来自目录记录；请查看来源，供应商记录不等于人工核验。"]
             if game["chinese_support"] == "unknown":
                 tradeoffs.append("中文支持尚未核验。")
-            if game["coop"] == "unknown":
+            if game["coop"] == "unknown" and not any(
+                _supports_mode(game, mode) for mode in ("online", "local")
+            ):
                 tradeoffs.append("联机/合作能力尚未核验。")
             if row.get("budget_observation"):
                 tradeoffs.insert(0, row["budget_observation"])

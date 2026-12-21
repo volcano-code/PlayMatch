@@ -14,6 +14,8 @@ def search_fields(payload: dict) -> tuple[str, str]:
             payload.get("description", ""),
             *payload.get("themes", []),
             *payload.get("genres", []),
+            *(payload.get("details") or {}).get("developers", []),
+            *(payload.get("details") or {}).get("publishers", []),
         ]
     ).casefold()
     themes = "\x1f" + "\x1f".join(value.casefold() for value in payload.get("themes", [])) + "\x1f"
@@ -114,6 +116,10 @@ def coverage_sql(session) -> dict:
     def total(expression):
         return func.coalesce(func.sum(case((expression, 1), else_=0)), 0)
 
+    def mode_count(mode):
+        legacy = (GameRecord.payload["coop"].as_string() == mode) & observed("coop")
+        return total(legacy | observed("coop_" + mode))
+
     length = func.json_array_length
     columns = {
         "total_games": func.count(GameRecord.id),
@@ -123,12 +129,10 @@ def coverage_sql(session) -> dict:
             (GameRecord.payload["chinese_support"].as_string() == "verified")
             & observed("chinese_support")
         ),
-        "online_coop_verified": total(
-            (GameRecord.payload["coop"].as_string() == "online") & observed("coop")
-        ),
-        "local_coop_verified": total(
-            (GameRecord.payload["coop"].as_string() == "local") & observed("coop")
-        ),
+        "online_coop_verified": mode_count("online"),
+        "local_coop_verified": mode_count("local"),
+        "single_player_verified": total(observed("single_player")),
+        "party_size_verified": total(observed("players_online") | observed("players_local")),
         "horror_unknown": total(GameRecord.payload["horror"].as_string() == "unknown"),
         "with_aliases": total(length(GameRecord.payload["aliases"]) > 0),
     }

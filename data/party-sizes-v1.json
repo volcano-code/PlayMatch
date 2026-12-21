@@ -1,0 +1,21 @@
+[
+  {"steam_app_id":413150,"mode":"online","sizes":[2,3,4,5,6,7,8],"url":"https://store.steampowered.com/app/413150/?l=english","observed_at":"2026-12-21T12:30:41Z","label":"商店说明房主可在线邀请 1 至 7 位好友，总计 2 至 8 人。"},
+  {"steam_app_id":620,"mode":"online","sizes":[2],"url":"https://store.steampowered.com/app/620/?l=english","observed_at":"2026-12-21T12:30:50Z","label":"合作战役由两人完成，商店功能表列有在线合作。"},
+  {"steam_app_id":620,"mode":"local","sizes":[2],"url":"https://store.steampowered.com/app/620/?l=english","observed_at":"2026-12-21T12:30:50Z","label":"合作战役由两人完成，商店功能表列有同屏或分屏合作。"},
+  {"steam_app_id":1426210,"mode":"online","sizes":[2],"url":"https://store.steampowered.com/app/1426210/?l=english","observed_at":"2026-12-21T12:30:41Z","label":"双人剧情冒险支持线上合作，好友通行证条件需另查。"},
+  {"steam_app_id":1426210,"mode":"local","sizes":[2],"url":"https://store.steampowered.com/app/1426210/?l=english","observed_at":"2026-12-21T12:30:41Z","label":"双人剧情冒险支持本地分屏合作。"},
+  {"steam_app_id":728880,"mode":"online","sizes":[2,3,4],"url":"https://support.team17.com/en/articles/319395-overcooked-2-cross-play","observed_at":"2026-12-21T12:31:29Z","label":"Team17 确认在线合作可容纳 2 至 4 人，跨商店联机需核对分支版本。"},
+  {"steam_app_id":728880,"mode":"local","sizes":[2,3,4],"url":"https://support.team17.com/en/articles/319395-overcooked-2-cross-play","observed_at":"2026-12-21T12:31:29Z","label":"Team17 确认本地合作支持 2 至 4 人。"},
+  {"steam_app_id":548430,"mode":"online","sizes":[2,3,4],"url":"https://store.steampowered.com/app/548430/?l=english","observed_at":"2026-12-21T12:31:07Z","label":"商店标注在线合作，组队探索支持 2 至 4 人。"},
+  {"steam_app_id":892970,"mode":"online","sizes":[2,3,4,5,6,7,8,9,10],"url":"https://store.steampowered.com/app/892970/?l=english","observed_at":"2026-12-21T12:30:50Z","label":"商店列明 1 至 10 人冒险，线上合作人数包含房主。"},
+  {"steam_app_id":632360,"mode":"online","sizes":[4],"url":"https://store.steampowered.com/app/632360/?l=english","observed_at":"2026-12-21T12:30:50Z","label":"线上合作允许邀请最多 3 位好友，含本人已核对 4 人。"},
+  {"steam_app_id":972660,"mode":"local","sizes":[2],"url":"https://store.steampowered.com/app/972660/?l=english","observed_at":"2026-12-21T12:31:07Z","label":"商店确认同屏双人合作，另一位玩家操控猫咪。"},
+  {"steam_app_id":1446780,"mode":"online","sizes":[4],"url":"https://store.steampowered.com/app/1446780/?l=english","observed_at":"2026-12-21T12:31:07Z","label":"集会所多人任务可由 4 名猎人组队完成。"},
+  {"steam_app_id":1086940,"mode":"online","sizes":[4],"url":"https://baldursgate3.game/news/community-update-21-forging-your-legacy_77","observed_at":"2026-12-21T12:31:19Z","label":"拉瑞安工作室确认支持 4 人在线游玩。"},
+  {"steam_app_id":1086940,"mode":"local","sizes":[2],"url":"https://baldursgate3.game/news/community-update-21-forging-your-legacy_77","observed_at":"2026-12-21T12:31:19Z","label":"拉瑞安工作室确认双人本地分屏合作，需准备控制器。"},
+  {"steam_app_id":813780,"mode":"online","sizes":[2],"url":"https://support.ageofempires.com/hc/en-us/articles/360047306372-How-do-I-create-a-multiplayer-match-in-Age-of-Empires-II-Definitive-Edition","observed_at":"2026-12-21T12:31:19Z","label":"官方多人游戏指南明确合作战役可以两人共同完成。"},
+  {"steam_app_id":739630,"mode":"online","sizes":[4],"url":"https://store.steampowered.com/app/739630/?l=english","observed_at":"2026-12-21T12:31:47Z","label":"商店确认支持 4 人在线合作调查。"},
+  {"steam_app_id":1623730,"mode":"online","sizes":[2,4],"url":"https://store.steampowered.com/app/1623730/?l=english","observed_at":"2026-12-21T12:31:47Z","label":"可邀请一位好友冒险，在线合作可达 4 人。专用服务器容量未计入。"},
+  {"steam_app_id":960090,"mode":"online","sizes":[4],"url":"https://store.steampowered.com/app/960090/?l=english","observed_at":"2026-12-21T12:31:53Z","label":"商店标明可在线合作，公开或私人游戏支持 4 人。"},
+  {"steam_app_id":1144200,"mode":"online","sizes":[5],"url":"https://store.steampowered.com/app/1144200/?l=english","observed_at":"2026-12-21T12:31:53Z","label":"商店明确支持 5 人联机合作执行战术任务。"}
+]

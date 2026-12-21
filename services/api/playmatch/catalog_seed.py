@@ -79,6 +79,12 @@ def catalog_coverage(games: list[dict]) -> dict:
     def observed(game: dict, field: str) -> bool:
         return any(e.get("field") == field and e.get("observed_at") for e in game["evidence"])
 
+    def coop_count(mode):
+        return sum(
+            (g["coop"] == mode and observed(g, "coop")) or observed(g, "coop_" + mode)
+            for g in games
+        )
+
     return {
         "total_games": len(games),
         "source_linked_games": sum(bool(g["evidence"]) for g in games),
@@ -86,8 +92,12 @@ def catalog_coverage(games: list[dict]) -> dict:
         "chinese_interface_verified": sum(
             g["chinese_support"] == "verified" and observed(g, "chinese_support") for g in games
         ),
-        "online_coop_verified": sum(g["coop"] == "online" and observed(g, "coop") for g in games),
-        "local_coop_verified": sum(g["coop"] == "local" and observed(g, "coop") for g in games),
+        "online_coop_verified": coop_count("online"),
+        "local_coop_verified": coop_count("local"),
+        "single_player_verified": sum(observed(g, "single_player") for g in games),
+        "party_size_verified": sum(
+            observed(g, "players_online") or observed(g, "players_local") for g in games
+        ),
         "horror_unknown": sum(g["horror"] == "unknown" for g in games),
         "with_aliases": sum(bool(g.get("aliases")) for g in games),
         "automatic_sync": False,
