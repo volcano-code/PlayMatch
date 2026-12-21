@@ -1,5 +1,6 @@
 """Offline API and provider-boundary checks for the two price markets."""
 
+import asyncio
 from argparse import Namespace
 from pathlib import Path
 
@@ -38,7 +39,11 @@ def test_cn_capability_and_invalid_queries_are_local(cn_client):
         "CN": {"currency": "CNY", "provider": "steam_store", "enabled": True},
     }
     assert caps["supported_price_countries"] == ["US", "CN"]
-    assert caps["price_alerts"]["supported_price_countries"] == ["US"]
+    assert caps["price_alerts"]["supported_price_countries"] == ["US", "CN"]
+    assert caps["price_alerts"]["consent_versions"] == {
+        "US": CONSENT_VERSION,
+        "CN": "observed-cny-inapp-v1",
+    }
     health = cn_client.get("/api/v1/providers/health").json()["steam_store"]
     assert health["cn_prices"]["status"] == "configured_unprobed"
     assert health["live_probe_performed"] is False
@@ -52,6 +57,8 @@ def test_disabled_region_no_us_substitution(client, monkeypatch):
     caps = client.get("/api/v1/capabilities").json()
     assert caps["supported_price_countries"] == ["US"]
     assert caps["pricing_regions"]["CN"]["enabled"] is False
+    assert caps["price_alerts"]["supported_price_countries"] == ["US"]
+    assert caps["price_alerts"]["consent_versions"] == {"US": CONSENT_VERSION}
     assert (
         client.get("/api/v1/providers/health").json()["steam_store"]["cn_prices"]["status"]
         == "disabled"
@@ -238,3 +245,109 @@ async def test_regional_probe_is_opt_in_and_excludes_amounts(
         assert "price_minor" not in str(report) and "2345" not in str(item["notices"])
     else:
         assert called == [] and report["steam_store"] == []
+
+
+CN_ALERT = "/api/v1/watchlist/farm/alert"
+CN_CHECK = "/api/v1/watchlist/farm/check"
+CN_TARGET = {"game_id": "farm", "target_minor": 2345, "country": "CN", "currency": "CNY"}
+CN_COMMAND = {"enabled": True, "expected_version": 0, "consent_version": "observed-cny-inapp-v1"}
+
+
+def save_cn(client):
+    signup = {"email": "alerts@example.invalid", "password": "regional-test-password"}
+    assert client.post("/api/v1/auth/register", json=signup).status_code == 201
+    saved = client.post("/api/v1/watchlist", json=CN_TARGET)
+    assert saved.status_code == 200
+    assert saved.json()["alert"]["state"] == "off"
+
+
+def current_quote():
+    from playmatch.run_queue import now_iso
+
+    raw = raw_result()
+    raw["fetched_at"] = raw["offers"][0]["fetched_at"] = now_iso()
+    return raw
+
+
+def test_explicit_cny_check_delivers_only_once_and_requires_fresh_consent(cn_client, monkeypatch):
+    from playmatch.notifications import NotificationOutbox
+
+    calls = []
+
+    async def steam(self, app_id, country):
+        calls.append((app_id, country))
+        raw = current_quote()
+        if len(calls) == 2:
+            raw["offers"][0]["price_minor"] += 1
+        return raw
+
+    monkeypatch.setattr(SteamPriceClient, "get_offers", steam)
+    save_cn(cn_client)
+    assert cn_client.put(CN_ALERT, json=CN_COMMAND).json()["state"] == "armed"
+    assert calls == []
+    assert cn_client.get(PATH + "?country=CN").json()["alert_evaluation"] == "not_requested"
+    outbox = NotificationOutbox(cn_client.app.state.database)
+    assert not outbox.process_one()
+    # Client amounts and region query parameters never override server-side state.
+    above = cn_client.post(CN_CHECK + "?country=US", json={"price_minor": 1}).json()
+    assert above["alert_evaluation"] == "above_target"
+    assert not outbox.process_one()
+    data = cn_client.post(CN_CHECK).json()
+    assert data["alert_evaluation"] == "queued" and data["country"] == "CN"
+    assert cn_client.post(CN_CHECK).status_code == 409
+    assert calls == [(104, "CN")] * 3
+    assert outbox.process_one() and not outbox.process_one()
+    inbox = cn_client.get("/api/v1/notifications").json()
+    assert inbox["unread"] == inbox["total"] == 1
+    payload = inbox["items"][0]["payload"]
+    assert payload["currency"] == "CNY" and payload["country"] == "CN"
+    assert payload["price_minor"] == payload["target_minor"] == 2345
+    assert payload["edition_scope"] == "package" and payload["package_id"] == 888
+    assert payload["provider"] == "steam_store" and payload["steam_app_id"] == 104
+    assert payload["offer_url"] == "https://store.steampowered.com/app/104/?cc=cn"
+    assert payload["purchase_eligibility"] == "not_verified"
+    assert cn_client.put(CN_ALERT, json=CN_COMMAND).json()["state"] == "notified"
+    assert cn_client.post(CN_CHECK).status_code == 409
+    switched = cn_client.post("/api/v1/watchlist", json={"game_id": "farm", "target_minor": 2345})
+    state = switched.json()["alert"]
+    assert state["state"] == "off" and state["consent_version"] is None
+    assert (
+        cn_client.put(
+            CN_ALERT, json={**CN_COMMAND, "expected_version": state["version"]}
+        ).status_code
+        == 422
+    )
+
+
+def test_disabled_cn_does_not_block_revocation(cn_client):
+    save_cn(cn_client)
+    settings = cn_client.app.state.settings
+    settings.steam_cn_prices_enabled = False
+    assert cn_client.put(CN_ALERT, json=CN_COMMAND).status_code == 409
+    settings.steam_cn_prices_enabled = True
+    armed = cn_client.put(CN_ALERT, json=CN_COMMAND).json()
+    settings.steam_cn_prices_enabled = False
+    assert cn_client.post(CN_CHECK).status_code == 409
+    disable = {"enabled": False, "expected_version": armed["version"]}
+    assert cn_client.put(CN_ALERT, json=disable).json()["state"] == "off"
+
+
+def test_recreated_same_version_watch_rejects_inflight_observation(cn_client, monkeypatch):
+    from playmatch.notifications import NotificationOutbox
+
+    save_cn(cn_client)
+    old = cn_client.put(CN_ALERT, json=CN_COMMAND).json()
+
+    def recreate():
+        assert cn_client.delete("/api/v1/watchlist/farm").status_code == 204
+        assert cn_client.post("/api/v1/watchlist", json=CN_TARGET).status_code == 200
+        assert cn_client.put(CN_ALERT, json=CN_COMMAND).json()["version"] == old["version"]
+
+    async def during_lookup(self, app_id, country):
+        await asyncio.to_thread(recreate)
+        return current_quote()
+
+    monkeypatch.setattr(SteamPriceClient, "get_offers", during_lookup)
+    assert cn_client.post(CN_CHECK).json()["alert_evaluation"] == "stale"
+    assert not NotificationOutbox(cn_client.app.state.database).process_one()
+    assert cn_client.get("/api/v1/watchlist").json()["items"][0]["alert"]["state"] == "armed"

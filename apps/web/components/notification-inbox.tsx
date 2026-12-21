@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, formatMoney, readableTime } from "@/lib/api";
-import { notificationUrl } from "@/lib/notification-labels";
+import { receiptUrl } from "@/lib/notification-labels";
+import { editionLabel } from "@/lib/regional-offers";
 import type { NotificationList } from "@/lib/types";
 
 export function NotificationInbox({
@@ -71,7 +72,7 @@ export function NotificationInbox({
       </div>
       <div className="notice">
         <p>
-          不持续抓价、不发送邮件。通知是历史观测，版本与激活资格未核验；购买前需重新核价。关闭提醒不会删除已生成的通知。
+          这里显示查价时的历史报价，购买前请核对版本、激活地区和结算价。关闭提醒会保留已有通知。
         </p>
       </div>
       {!ownerId ? (
@@ -95,55 +96,73 @@ export function NotificationInbox({
           {inbox.data?.items.length === 0 && (
             <div className="empty-state">
               <h3>还没有站内通知</h3>
-              <p>在收藏中设置 USD 目标价、明确开启提醒，再点击查价检查。</p>
+              <p>在收藏中设置目标价、开启提醒，再点击“查价并检查提醒”。</p>
             </div>
           )}
           <div className="notification-list">
-            {inbox.data?.items.map((item) => (
-              <article className="notification-card" key={item.id} data-testid="notification-card">
-                <div className="section-heading compact">
-                  <h3>{item.payload.game_title}</h3>
-                  <span className="tag">{item.read_at ? "已读" : "未读"}</span>
-                </div>
-                <p className="notification-price">
-                  观测报价 {formatMoney(item.payload.price_minor, "USD")}
-                </p>
-                <p>
-                  目标价 {formatMoney(item.payload.target_minor, "USD")} · {item.payload.store}
-                </p>
-                <p className="fine-print">
-                  观测于 {readableTime(item.payload.observed_at)} · 非当前价格保证 · 购买资格未核验
-                </p>
-                <div className="watch-actions">
-                  {notificationUrl(item.payload.offer_url) && (
-                    <a
-                      className="text-button"
-                      href={notificationUrl(item.payload.offer_url)}
-                      target="_blank"
-                      rel="noreferrer noopener"
-                    >
-                      前往商店重新核验
-                    </a>
-                  )}
-                  {!item.read_at && (
+            {inbox.data?.items.map((item) => {
+              const receipt = item.payload;
+              const url = receiptUrl(receipt);
+              return (
+                <article
+                  className="notification-card"
+                  key={item.id}
+                  data-testid="notification-card"
+                >
+                  <div className="section-heading compact">
+                    <h3>{item.payload.game_title}</h3>
+                    <span className="tag">{item.read_at ? "已读" : "未读"}</span>
+                  </div>
+                  <div className="notification-amounts">
+                    <strong className="notification-price">
+                      {formatMoney(receipt.price_minor, receipt.currency)}
+                    </strong>
+                    <span>目标价 {formatMoney(receipt.target_minor, receipt.currency)}</span>
+                  </div>
+                  <p className="notification-origin">
+                    {receipt.country === "CN"
+                      ? "中国大陆 · Steam 商店"
+                      : `美国 · ${receipt.store} · CheapShark`}
+                    {receipt.steam_app_id && ` · AppID ${receipt.steam_app_id}`}
+                  </p>
+                  <p className="notification-detail">{editionLabel(receipt)} · 购买资格未核验</p>
+                  <p className="notification-detail">
+                    查价于{" "}
+                    <time dateTime={receipt.observed_at}>{readableTime(receipt.observed_at)}</time>
+                    {receipt.source_updated_at &&
+                      ` · 来源更新于 ${readableTime(receipt.source_updated_at)}`}
+                  </p>
+                  <div className="watch-actions">
+                    {url && (
+                      <a
+                        className="text-button"
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                      >
+                        前往商店重新核验
+                      </a>
+                    )}
+                    {!item.read_at && (
+                      <button
+                        className="text-button"
+                        disabled={busy !== null}
+                        onClick={() => change(item.id, "read")}
+                      >
+                        标为已读
+                      </button>
+                    )}
                     <button
                       className="text-button"
                       disabled={busy !== null}
-                      onClick={() => change(item.id, "read")}
+                      onClick={() => change(item.id, "delete")}
                     >
-                      标为已读
+                      删除通知
                     </button>
-                  )}
-                  <button
-                    className="text-button"
-                    disabled={busy !== null}
-                    onClick={() => change(item.id, "delete")}
-                  >
-                    删除通知
-                  </button>
-                </div>
-              </article>
-            ))}
+                  </div>
+                </article>
+              );
+            })}
           </div>
           {(inbox.data?.total || 0) > 20 && (
             <div className="catalog-tabs" aria-label="通知分页">

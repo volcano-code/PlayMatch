@@ -54,6 +54,7 @@ import { CompareDialog } from "./compare-dialog";
 import { GameArtwork, GameCard } from "./game-card";
 import { OfferDrawer } from "./offer-drawer";
 import { PriceAlertControls } from "./price-alert-controls";
+import { alertConsent } from "@/lib/notification-labels";
 import { NotificationInbox } from "./notification-inbox";
 import { RetrievalStatus } from "./retrieval-status";
 import { catalogLabel } from "@/lib/retrieval-labels";
@@ -138,7 +139,14 @@ export function PlayMatchApp() {
   const games = catalog.data?.items || [];
   const savedIds = new Set(watchlist.data?.items.map((item) => item.game.id) || []);
   const mode = capabilities.data?.agent_mode;
-  const cnPricing = capabilities.data?.pricing_regions?.CN?.enabled;
+  const cnPricing = !capabilities.isError
+    ? capabilities.data?.pricing_regions?.CN?.enabled
+    : undefined;
+  const alertRules = capabilities.isError ? undefined : capabilities.data?.price_alerts;
+  const alertVersions = {
+    CN: cnPricing ? alertConsent(alertRules, "CN") : undefined,
+    US: alertConsent(alertRules, "US"),
+  };
   const owner = me.data?.id ?? null;
   const turn = run ? followUpTurn(run, activeRun, owner) : null;
   const priorUser = useRef<string | null | undefined>(undefined);
@@ -223,8 +231,8 @@ export function PlayMatchApp() {
     setToast({
       text:
         selectedCountry === "CN"
-          ? "已保存中国大陆收藏。人民币目标价仅供记录，暂不支持查价提醒。"
-          : "已保存收藏。查价提醒需单独确认，修改目标价会关闭旧提醒，不会自动发送邮件。",
+          ? "已保存中国大陆收藏。更改地区或目标价会关闭旧提醒。"
+          : "已保存美国地区收藏。更改地区或目标价会关闭旧提醒。",
     });
   }
   async function toggleSave(game: Game) {
@@ -1042,8 +1050,7 @@ export function PlayMatchApp() {
             <div className="notice">
               <CircleAlert size={17} />
               <p>
-                不自动抓价、不发送邮件。设置 USD
-                目标价后，可明确开启查价触发的站内提醒；每次开启最多生成一条。
+                设置目标价并开启提醒后，点击“查价并检查提醒”。达到或低于目标价时，每次开启最多收到一条站内通知。不自动抓价、不发送邮件。
               </p>
             </div>
             {!me.data ? (
@@ -1100,9 +1107,9 @@ export function PlayMatchApp() {
                           ? "尚未设置目标价"
                           : `目标价 ${formatMoney(item.target_minor, item.currency)}`}
                       </p>
-                      <p className="fine-print">已收藏 · 监控未启用</p>
                       <PriceAlertControls
-                        key={`${me.data!.id}:${item.game.id}:${item.alert?.version}`}
+                        key={`${me.data!.id}:${item.game.id}:${item.country}:${item.target_minor}:${item.alert?.version}:${alertVersions[item.country]}`}
+                        version={alertVersions[item.country]}
                         ownerId={me.data!.id}
                         item={item}
                       />
@@ -1218,6 +1225,7 @@ export function PlayMatchApp() {
         key={drawer?.game.id || "closed"}
         game={drawer?.game || null}
         country={drawer?.country || country}
+        canAlert={Boolean(alertVersions[drawer?.country || country])}
         recommendation={
           drawer && run?.intent?.country === drawer.country
             ? recommendations.find((item) => item.game.id === drawer.game.id)

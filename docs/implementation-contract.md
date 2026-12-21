@@ -441,3 +441,20 @@ No public HTTP contract changes or new database migration are required.
 - User-triggered CN budget checks are bounded, can be incomplete and cannot
   filter candidates by an unverified price. No background queries, notification
   side effects or new alert consent. Keep tests and evaluation offline.
+
+## v0.9 P4.4 regional one-shot alerts
+
+- `price_alerts.consent_versions` maps enabled markets to `observed-usd-inapp-v1`
+  and `observed-cny-inapp-v1`. Keep the legacy US `consent_version`. CN is only
+  available while Steam CN prices are enabled, including on the worker's API.
+  Existing USD consent and ordinary watchlist saves never authorize CN.
+- Enroll via PUT /watchlist/{game_id}/alert with region-specific consent and
+  expected_version. Disabling remains available when a provider is off. Only
+  POST /watchlist/{game_id}/check can check a rule, using server-side watch
+  identity, country, target, currency and catalog AppID. Recheck owner, watch
+  ID and version after provider HTTP. Preserve one delivery per enrollment.
+- CN notifications require a fresh native Steam CNY observation at or below
+  the target and a canonical app URL. Include provider, steam_app_id, edition_scope
+  and nullable package_id. Historical USD messages default to cheapshark,
+  listing scope and null identifiers. Purchase eligibility stays unverified.
+  No polling, email, automatic enrollment or notification from passive browsing.

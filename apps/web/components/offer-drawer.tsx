@@ -12,12 +12,14 @@ import { GameArtwork } from "./game-card";
 export function OfferDrawer({
   game,
   country,
+  canAlert,
   recommendation,
   onClose,
   onSave,
 }: {
   game: Game | null;
   country: Country;
+  canAlert: boolean;
   recommendation?: Recommendation;
   onClose: () => void;
   onSave: (game: Game, target: number | null) => Promise<void>;
@@ -181,9 +183,9 @@ export function OfferDrawer({
               </p>
             )}
             <p className="fine-print">
-              {country === "CN"
-                ? "人民币目标价仅供记录，暂不支持查价提醒。"
-                : "保存后可在“我的收藏”中开启一次性站内提醒，主动查价时检查。不会自动监控或发送邮件。"}
+              {canAlert
+                ? "保存后可在“我的收藏”中开启一次性站内提醒，主动查价时检查。不会自动监控或发送邮件。"
+                : "当前地区查价提醒暂不可用，仍可保存目标价。"}
             </p>
           </section>
           <section className="detail-section">

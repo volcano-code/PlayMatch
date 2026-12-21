@@ -1,5 +1,7 @@
 # PlayMatch
 
+> **v0.9 P4.4 已支持人民币到价提醒。** 在收藏中单独授权，主动查价达到目标后生成一次站内通知。见[提醒说明](docs/price-alerts-v05.md)和[验收记录](docs/validation-v09-p4-4.md)。
+
 > **v0.9 P4.3 支持中国区人民币查价。** 选择“中国大陆”后，可从游戏详情和对比页查看 Steam 商店标价、查询时间及版本依据。见[地区报价说明](docs/regional-prices-v09.md)和[验收记录](docs/validation-v09-p4-3.md)。
 
 > **v0.9 P4.2 支持邮箱验证和密码找回。** 在页顶账户入口验证邮箱，或在登录弹窗选择“忘记密码？”。[账户邮件](docs/account-mail-v09.md)默认关闭。升级已有 HTTPS 部署时须新增独立的 `PLAYMATCH_PROXY_SECRET`，见[按客户端 IP 限流](docs/client-limits-v09.md)。
@@ -31,7 +33,7 @@ PlayMatch 是一个中文全栈游戏发现与购买辅助 Agent。用户描述�
 | 用户系统 | Argon2 密码哈希、HttpOnly 会话、CSRF 防护、邮箱验证、重置密码后撤销全部会话 |
 | 个性化 | 收藏、目标价、喜欢/不喜欢/已拥有反馈，可选基于个人主题和类型的排序 |
 | 地区报价 | Steam 商店 CN/CNY、CheapShark US/USD，展示观测时间、来源、版本范围及激活资格 |
-| 价格提醒 | 用户明确授权后的一次性 US/USD 查价与站内通知 |
+| 价格提醒 | 中国区 CNY、美区 USD 独立授权，主动查价达标后投递一次站内通知 |
 | Steam 目录 | 可选全量/增量身份发现、持久游标、失败续传和状态查询 |
 | Metadata Engine | Steam Store 主资料源；可选 RAWG 精确 Steam 链接补充；IGDB 保留为可选 legacy provider；多来源 provenance 与冲突保护 |
 | 资料质量观测 | 按来源区分实际 HTTP 请求与预算预留；30 个 UTC 日期内的资料校验、字段覆盖与耗时；只读页面和持久化去重 |
@@ -186,7 +188,7 @@ uv run python scripts/check_ingestion_readiness.py --api-base-url http://127.0.0
 
 中国区价格查询默认启用，无需 Steam Web API Key。点击游戏或打开对比即可查价。输入人民币预算后，系统最多查询 5 个候选，并在推荐理由下列出查询时间和未核验项。关闭方式及来源限制见[地区报价](docs/regional-prices-v09.md)。
 
-CheapShark 不需要 API Key。用户登录后可在收藏中设置 US/USD 目标价、阅读并同意授权说明、开启一次性规则，再主动点击“查价并检查提醒”。符合条件的观测结果会进入站内通知中心。收藏、普通报价查询和页面刷新不会自动开启提醒；没有持续后台抓价或价格邮件投递。
+用户登录后可在收藏中设置中国区人民币或美区美元目标价。阅读并同意该地区的授权说明后，开启一次性规则，再点击“查价并检查提醒”。本次观测报价不高于目标价时，系统将投递一条站内通知。修改地区或金额须重新授权。普通查价、刷新、推荐与保存目标均不触发提醒。没有后台持续抓价或价格邮件投递。
 
 ## 测试与复现
 
@@ -277,6 +279,7 @@ flowchart TD
 - [v0.9 P4.2 账户邮件](docs/account-mail-v09.md) · [客户端限流](docs/client-limits-v09.md) · [手机端找回密码界面](docs/screenshots/account-reset-mobile.png)
 - [v0.9 P4.2 验收记录](docs/validation-v09-p4-2.md)
 - [v0.9 P4.3 地区报价](docs/regional-prices-v09.md) · [验收记录](docs/validation-v09-p4-3.md)
+- [v0.9 P4.4 人民币提醒](docs/price-alerts-v05.md) · [验收记录](docs/validation-v09-p4-4.md)
 - [阶段记录](docs/implementation-status.md)
 - [v0.8 验收记录](docs/validation-v08.md)
 

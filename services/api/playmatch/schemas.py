@@ -283,11 +283,26 @@ class ResetConfirmation(MailAddress, AccountCode):
     new_password: str = Field(min_length=10, max_length=128, repr=False)
 
 
+ConsentVersion = Literal["observed-usd-inapp-v1", "observed-cny-inapp-v1"]
+CONSENT_BY_COUNTRY = {"US": "observed-usd-inapp-v1", "CN": "observed-cny-inapp-v1"}
+
+
+class PriceAlertCapabilities(BaseModel):
+    mode: Literal["own_query_observation"]
+    channel: Literal["in_app"]
+    consent_version: Literal["observed-usd-inapp-v1"]
+    consent_versions: dict[PriceCountry, ConsentVersion]
+    supported_price_countries: list[PriceCountry]
+    automatic_price_polling: Literal[False]
+    external_email: Literal[False]
+
+
 class Capabilities(BaseModel):
     # Preserve all existing capability sections on the wire.
     model_config = ConfigDict(extra="allow")
     account_email: Literal["disabled", "configured"]
     pricing_regions: dict[PriceCountry, PriceRegion]
+    price_alerts: PriceAlertCapabilities
     supported_price_countries: list[PriceCountry]
 
 
@@ -318,12 +333,12 @@ class AlertInput(BaseModel):
     model_config = {"extra": "forbid", "strict": True}
     enabled: bool
     expected_version: int = Field(ge=0, le=2_000_000_000)
-    consent_version: Literal["observed-usd-inapp-v1"] | None = None
+    consent_version: ConsentVersion | None = None
 
     @model_validator(mode="after")
     def explicit_consent(self):
-        if self.enabled and self.consent_version != "observed-usd-inapp-v1":
-            raise ValueError("开启前必须明确同意查价触发、仅 USD、版本和激活资格未核验的提醒范围")
+        if self.enabled and self.consent_version is None:
+            raise ValueError("开启前请同意对应地区的一次性主动查价提醒")
         return self
 
 
@@ -370,8 +385,12 @@ class NotificationPayload(BaseModel):
     game_title: str = Field(min_length=1, max_length=300)
     price_minor: int = Field(ge=0, le=1_000_000)
     target_minor: int = Field(ge=0, le=1_000_000)
-    currency: Literal["USD"] = "USD"
-    country: Literal["US"] = "US"
+    currency: PriceCurrency = "USD"
+    country: PriceCountry = "US"
+    provider: PriceProvider = "cheapshark"
+    steam_app_id: int | None = Field(default=None, gt=0, le=4294967295)
+    edition_scope: Literal["listing", "app", "package"] = "listing"
+    package_id: int | None = Field(default=None, gt=0, le=4294967295)
     store: str = Field(min_length=1, max_length=120)
     offer_url: str = Field(min_length=1, max_length=8192)
     observed_at: str = Field(max_length=40)
@@ -389,11 +408,27 @@ class NotificationPayload(BaseModel):
                 raise ValueError("Observation timestamp requires timezone")
         return value
 
-    @field_validator("offer_url")
-    @classmethod
-    def safe_deal_link(cls, value):
+    @model_validator(mode="after")
+    def validate_price_source(self) -> Self:
         from urllib.parse import parse_qs, urlsplit
 
+        if (self.currency, self.provider) != PRICE_MARKETS[self.country]:
+            raise ValueError("Inconsistent notification market")
+        if (self.edition_scope == "package") != (self.package_id is not None):
+            raise ValueError("Invalid notification package")
+        value = self.offer_url
+        if self.country == "CN":
+            if (
+                self.steam_app_id is None
+                or self.store != "Steam"
+                or self.edition_scope == "listing"
+                or self.source_updated_at is not None
+                or value != f"https://store.steampowered.com/app/{self.steam_app_id}/?cc=cn"
+            ):
+                raise ValueError("Invalid Steam notification")
+            return self
+        if self.edition_scope != "listing":
+            raise ValueError("Invalid CheapShark scope")
         parsed = urlsplit(value)
         query = parse_qs(parsed.query, strict_parsing=True)
         if (
@@ -407,7 +442,7 @@ class NotificationPayload(BaseModel):
             or any(ord(char) < 33 for char in value)
         ):
             raise ValueError("Invalid offer link")
-        return value
+        return self
 
 
 class NotificationItem(BaseModel):

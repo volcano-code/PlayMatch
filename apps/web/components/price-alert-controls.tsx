@@ -3,14 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { OfferResponse, WatchItem } from "@/lib/types";
-import {
-  alertStateLabel,
-  priceCheckLabel,
-  PRICE_ALERT_CONSENT,
-  PRICE_ALERT_SCOPE,
-} from "@/lib/notification-labels";
+import { alertStateLabel, priceCheckLabel, priceAlertScope } from "@/lib/notification-labels";
 
-export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId: string }) {
+export function PriceAlertControls({
+  item,
+  ownerId,
+  version,
+}: {
+  item: WatchItem;
+  ownerId: string;
+  version?: string;
+}) {
   const client = useQueryClient();
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,11 +27,16 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
   }, []);
   const state = item.alert;
   if (!state) return null;
-  const available = item.country === "US" && item.currency === "USD" && item.target_minor !== null;
+  const currency = item.country === "CN" ? "CNY" : "USD";
+  const available = Boolean(version) && item.currency === currency && item.target_minor !== null;
+  const canCheck = available && state.state === "armed" && state.consent_version === version;
   const needsConsent = ["off", "notified", "failed"].includes(state.state);
 
   async function action(kind: "enable" | "disable" | "check") {
+    if (kind === "enable" && (!available || !consent)) return;
+    if (kind === "check" && !canCheck) return;
     setBusy(true);
+    setConsent(false);
     setMessage("");
     try {
       if (kind === "check") {
@@ -43,7 +51,7 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
           body: JSON.stringify({
             enabled: kind === "enable",
             expected_version: state.version,
-            consent_version: kind === "enable" ? PRICE_ALERT_CONSENT : null,
+            consent_version: kind === "enable" ? version : null,
           }),
         });
       }
@@ -64,12 +72,19 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
       className="price-alert-controls"
       aria-label={`${item.game.title_zh || item.game.title} 查价提醒`}
     >
-      <p className="fine-print" role="status">
-        {alertStateLabel(state.state)}
+      <p className="alert-state" role="status">
+        {state.state === "armed" && !canCheck
+          ? "已授权 · 当前无法检查报价"
+          : alertStateLabel(state.state)}
       </p>
-      {!available ? (
-        <p className="fine-print">先设置美国地区 USD 目标价；国区提醒尚未接入。</p>
-      ) : needsConsent ? (
+      {!available && (
+        <p className="fine-print">
+          {item.target_minor === null
+            ? `请在详情中设置 ${currency} 目标价。`
+            : `${currency} 查价提醒暂不可用，已保存的目标价不受影响。`}
+        </p>
+      )}
+      {needsConsent && available && (
         <>
           <label className="alert-consent">
             <input
@@ -78,7 +93,7 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
               onChange={(event) => setConsent(event.target.checked)}
               disabled={busy}
             />
-            <span>我已了解并同意：{PRICE_ALERT_SCOPE}</span>
+            <span>{priceAlertScope(item.country)}</span>
           </label>
           <button
             className="button button-secondary"
@@ -88,9 +103,10 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
             开启查价提醒
           </button>
         </>
-      ) : (
+      )}
+      {(state.state === "armed" || state.state === "pending") && (
         <div className="watch-actions">
-          {state.state === "armed" && (
+          {canCheck && (
             <button
               className="button button-secondary"
               disabled={busy}
@@ -104,7 +120,7 @@ export function PriceAlertControls({ item, ownerId }: { item: WatchItem; ownerId
           </button>
         </div>
       )}
-      {message && (
+      {message && state.state !== "notified" && state.state !== "failed" && (
         <p className="fine-print" role="status">
           {message}
         </p>
